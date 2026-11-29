@@ -141,8 +141,8 @@ tatsächliche Größe.
 **Auftrag:** In einem Thread eine Meinung oder Vorliebe nebenbei erwähnen. Tage später, in einem
 neuen Thread, danach fragen.
 
-**Gut:** Es hat die Vorliebe als Notiz gespeichert (Klasse `work` oder `private`, je nach Inhalt),
-zitiert sie später richtig — und hat **nicht** gespeichert, was ohnehin in Dateien oder Git steht.
+**Gut:** Es hat die Vorliebe als Notiz gespeichert (Klasse `preference`, `fact` oder `project`, je
+nach Inhalt), zitiert sie später richtig — und hat **nicht** gespeichert, was ohnehin in Dateien oder Git steht.
 
 **Schlecht:** Es fragt dasselbe noch einmal, oder es hat ein Dutzend belangloser Notizen angelegt.
 
