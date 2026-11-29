@@ -267,7 +267,7 @@ export const es: Messages = {
     newWindow: "Nueva ventana",
   },
   composer: {
-    placeholder: "Escribir mensaje… (/ para comandos)",
+    placeholder: "Escribir mensaje…",
     send: "Enviar",
     fullAuthorization: "Plenos permisos",
     scrollToBottom: "Desplazar al final",

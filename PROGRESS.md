@@ -6386,3 +6386,21 @@ ein Werkzeugergebnis von davor danach weg ist, nicht gekürzt, sondern weg.
 
 `cargo test --lib` **146** / 14 ignoriert (mit `pnpm status` gemessen), `vue-tsc` grün, i18n 556
 Schlüssel, `check:private` sauber.
+
+## 145. Das Versprechen „/ für Befehle" gab es nie (2026-11-29)
+
+Seine Frage zum Composer: *„haben wir für den User irgendwo eine Liste der möglichen Befehle
+hinterlegt?"* — Nachgesehen: **es gibt keine Slash-Befehle.** Der Platzhalter kündigt seit dem
+ersten Commit (2026-10-15, `2d1a5d2`) „(/ für Befehle)" an, und im ganzen Frontend gibt es keine
+Zeile, die ein `/` behandelt. Getippt wäre `/compact` als normale Nachricht an das Modell gegangen.
+
+Das ist die Fehlerklasse, die dieses Projekt am strengsten nimmt: eine Behauptung in der Oberfläche,
+für die es keinen Code gibt. Entfernt — in allen sechs Sprachen. Nebenbei die französische Zeile
+korrigiert: „Message entrée…" ist kein Satz, jetzt „Saisir un message…".
+
+Gemessen statt vermutet wurde auch seine zweite Frage: **ja**, die Gruppenüberschrift in den
+Einstellungen folgt dem gewählten Namen. In einer Kopie mit `partnerName = "Ziggy"` und
+`trustRevealed = true` zeigt die Navigation „ZIGGY". Sie liest `partnerDisplayName`, ein `ref`, das
+`refreshPartnerName` am Start **und am Ende jedes Zuges im offenen Thread** setzt (dort, wo der Name
+gewählt oder das Vertrauensmaß überschritten werden kann). Also nicht mitten im Zug, sondern wenn er
+endet — und das ist genau der Moment, in dem die Wahl passiert.

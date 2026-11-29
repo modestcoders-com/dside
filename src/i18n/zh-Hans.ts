@@ -264,7 +264,7 @@ export const zhHans: Messages = {
     newWindow: "新窗口",
   },
   composer: {
-    placeholder: "输入消息… (/ 为命令)",
+    placeholder: "输入消息…",
     send: "发送",
     fullAuthorization: "完全权限",
     scrollToBottom: "向下滚动",

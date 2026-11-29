@@ -265,7 +265,7 @@ export const fr: Messages = {
     newWindow: "Nouvelle fenêtre",
   },
   composer: {
-    placeholder: "Message entrée… (/ pour les commandes)",
+    placeholder: "Saisir un message…",
     send: "Envoyer",
     fullAuthorization: "Autorisation complète",
     scrollToBottom: "Défilement vers le bas",

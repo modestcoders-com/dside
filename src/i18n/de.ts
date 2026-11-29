@@ -266,7 +266,7 @@ export const de = {
     newWindow: "Neues Fenster",
   },
   composer: {
-    placeholder: "Nachricht eingeben… (/ für Befehle)",
+    placeholder: "Nachricht eingeben…",
     send: "Senden",
     fullAuthorization: "Volle Berechtigung",
     scrollToBottom: "Nach unten",

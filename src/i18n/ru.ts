@@ -266,7 +266,7 @@ export const ru: Messages = {
     newWindow: "Новое окно",
   },
   composer: {
-    placeholder: "Введите сообщение… (/ для команд)",
+    placeholder: "Введите сообщение…",
     send: "Отправить",
     fullAuthorization: "Полные права",
     scrollToBottom: "Вниз",
