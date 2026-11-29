@@ -61,10 +61,11 @@ On Windows, a direct `cargo build --release` needs
 `--features tauri/custom-protocol`; without it the binary loads `http://localhost:1420`
 instead of the embedded frontend. The Tauri CLI sets it itself.
 
-CI: `.github/workflows/release.yml` runs verify (build + Rust tests) and builds Linux,
-macOS and Windows on a version tag, creating a **draft** release. The tag is the version;
-`scripts/set-version.mjs` keeps the manifests aligned. Signing and notarization are **not**
-configured (see limitations).
+CI: `.github/workflows/release.yml` runs verify (build + Rust tests) and builds Linux and
+Windows on a version tag, creating a **draft** release. The tag is the version;
+`scripts/set-version.mjs` keeps the manifests aligned. There is no macOS build: a DMG nobody
+here can runtime-test is not a promise the project can keep (see `TODO.md`). Signing and
+notarization are **not** configured (see limitations).
 
 ## UI test bridge (dev only)
 
@@ -331,17 +332,16 @@ connection test.
   those. The terminal and the Git panel are user-initiated tools, not model tools.
 - The **screen capture** button captures the whole virtual desktop; the `screenshot` tool does
   it on the companion's request (Ask before changes asks first). The image reaches the request
-  as an OpenAI `image_url` content part; `deepseek-flash` reads it (tested). On macOS, Screen
-  Recording permission is required; on Linux one of the capture tools must be installed.
+  as an OpenAI `image_url` content part; `deepseek-flash` reads it (tested). On Linux one of the
+  capture tools must be installed (grim, gnome-screenshot, spectacle, scrot or ImageMagick).
 - The API key never reaches the frontend; the database is local. Do not commit
   `secrets.json`; it is gitignored.
 
 ## Known limitations
 
-- No signed installers, no notarization, no auto-updater. Windows SmartScreen and macOS
-  Gatekeeper warn; the app is still installable.
-- The published macOS DMG is **aarch64** (Apple Silicon). Intel needs another CI target
-  (`macos-13`) or a universal build.
+- No signed installers, no notarization, no auto-updater. Windows SmartScreen warns; the app is
+  still installable.
+- No macOS bundle. The code stays portable, but a build that nobody can start is not shipped.
 - The Git panel has no push or merge UI; it has branch switching and pull. The terminal has
   one shell per tab and no profile picker.
 - Screenshots are real image inputs: the tested `deepseek-flash` reads text and layout from

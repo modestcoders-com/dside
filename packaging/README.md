@@ -3,8 +3,8 @@
 ## The order that matters
 
 Build and **run** the Linux package locally *before* a tag exists. A tag starts the CI builds for
-macOS and Windows, which cannot be tested here — so everything that can be checked on this machine
-is checked first.
+Windows, which cannot be tested here — so everything that can be checked on this machine is
+checked first.
 
 ```sh
 pnpm build                                   # frontend
