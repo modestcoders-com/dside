@@ -1,11 +1,11 @@
 {
   "name": "ds-ide",
   "private": true,
-  "version": "0.6.9",
+  "version": "0.6.10",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "node scripts/check-i18n.mjs && node scripts/check-private.mjs --warn && vue-tsc --noEmit && vite build",
+    "build": "node scripts/check-i18n.mjs && node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/check-projects.mjs && node scripts/check-private.mjs --warn && vue-tsc --noEmit && vite build",
     "check:i18n": "node scripts/check-i18n.mjs",
     "preview": "vite preview",
     "tauri": "tauri",

@@ -4,6 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
 import Icon from "../Icon.vue";
 import { t } from "../../i18n";
 import { settings } from "../../stores/settings";
+import { pathKey } from "../../lib/projects";
 
 /**
  * Plugins: folders the user adds, each one a manifest, optional notes and an optional program.
@@ -41,8 +42,8 @@ const rootPath = ref("");
 const probing = ref<string | null>(null);
 const reports = ref<Record<string, ProbeReport | string>>({});
 
-/** The same normalisation the engine applies: trailing separators do not make a second project. */
-const projectKey = computed(() => settings.workspace.trim().replace(/[\\/]+$/, ""));
+/** The same normalisation the engine applies: case on a Windows path, trailing separators. */
+const projectKey = computed(() => pathKey(settings.workspace));
 const hasProject = computed(() => projectKey.value.length > 0);
 
 function enabledIds(): string[] {

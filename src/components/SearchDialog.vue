@@ -4,13 +4,14 @@ import { invoke } from "@tauri-apps/api/core";
 import Icon from "./Icon.vue";
 import { t } from "../i18n";
 import { closeSearch } from "../stores/ui";
-import { openSession } from "../composables/useEngine";
+import { loadSessions, openSession } from "../composables/useEngine";
 
 interface SearchHit {
   kind: string;
   sessionId: string;
   sessionTitle: string;
   snippet: string;
+  archived: boolean;
 }
 
 const query = ref("");
@@ -36,8 +37,22 @@ watch(query, () => {
   timer = window.setTimeout(() => void run(), 180);
 });
 
+/**
+ * Opening an archived hit brings the thread back. Without that the header stays empty and the
+ * rail shows no entry — the title is read from the active session, which `sessions_list` does
+ * not return while it is archived. Restoring is the least surprising fix: the hit says
+ * "archived" before the click, and the thread is where the user wanted it afterwards.
+ */
 async function pick(hit: SearchHit) {
   closeSearch();
+  if (hit.archived) {
+    try {
+      await invoke("session_archive", { id: hit.sessionId, archived: false });
+      await loadSessions();
+    } catch {
+      // A thread that cannot be restored can still be read; opening it is the better outcome.
+    }
+  }
   await openSession(hit.sessionId);
 }
 
@@ -69,6 +84,7 @@ onMounted(() => {
         <li v-for="(hit, index) in hits" :key="`${hit.sessionId}-${index}`">
           <button class="hit" type="button" @click="pick(hit)">
             <span class="badge">{{ hit.kind === "session" ? t("search.session") : t("search.message") }}</span>
+            <span v-if="hit.archived" class="badge archived">{{ t("search.archived") }}</span>
             <span class="body">
               <span class="title">{{ hit.sessionTitle || t("common.unknown") }}</span>
               <span class="snippet">{{ hit.snippet }}</span>
@@ -168,6 +184,13 @@ onMounted(() => {
   background: var(--accent-strong);
   color: var(--accent-contrast);
   font-size: 10px;
+}
+
+/* Not a second accent: the archive label is information, not a call to action. */
+.badge.archived {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text-muted);
 }
 
 .body {

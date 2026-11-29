@@ -36,8 +36,10 @@ Fallback, falls diese Datei fehlt.
 - **Schreibzugriffe sind nachvollziehbar.** Vor `write`/`edit` wird der alte Stand in
   `file_versions` gesichert; der Datei-Tab zeigt Verlauf, Diff und Wiederherstellen.
 - **Oberfläche in sechs Sprachen** pflegen: de, en, es, fr, ru, zh-Hans.
-- **Tests statt Behauptungen.** Neue Engine-Logik bekommt einen Unit-Test; Windows-/
-  macOS-spezifische Pfade werden nicht nur auf Linux geprüft.
+- **Tests statt Behauptungen.** Neue Engine-Logik bekommt einen Unit-Test; Windows-spezifische
+  Pfade werden nicht nur auf Linux geprüft. Ein macOS-Build gibt es nicht mehr — ein DMG, das
+  niemand starten kann, ist kein Versprechen; macOS-Pfade im Code bleiben portabel, aber
+  ungetestet.
 - Referenz-Checkouts (minimax-code-main, kilocode-main, monaco-editor-0.57.0, Ubuntu/)
   bleiben lokal und sind gitignored.
 - Lizenzhinweise: MIT; Ubuntu-Font unter UFL 1.0. Kein Code aus fremden Projekten — die

@@ -93,7 +93,7 @@ Au premier lancement, une fenêtre de configuration initiale s'affiche : choisis
 pnpm tauri build
 ```
 
-Cette commande génère des fichiers dans `src-tauri/target/release/bundle/` : `.deb`, `.rpm` et `.AppImage` sous Linux (ainsi que `.dmg` sur macOS et `.nsis` sur Windows). GitHub Actions permet de générer les versions pour les trois plateformes lors de la création d'un tag ; consultez le fichier `.github/workflows/release.yml`.
+Cette commande génère des fichiers dans `src-tauri/target/release/bundle/` : `.deb`, `.rpm` et `.AppImage` sous Linux (ainsi que `.nsis` sur Windows). GitHub Actions permet de générer les versions pour Linux et Windows lors de la création d'un tag ; consultez le fichier `.github/workflows/release.yml`.
 
 **Tests**
 
@@ -124,11 +124,10 @@ Nous préférons vous en informer dès maintenant plutôt que vous ne les décou
 - Le navigateur intégré conserve les éléments d'interface natifs de la fenêtre ; il n'existe pas encore de barre d'outils commune partagée entre plusieurs pages.
 - L'assistant choisit son nom une seule fois ; celui-ci ne peut pas être modifié par la suite.
 - **Les niveaux d'autorisation relèvent d'une politique interne, et non d'un bac à sable (sandbox) au niveau du système d'exploitation.** Bien que la liste blanche (allowlist) et la restriction des écritures à l'espace de travail limitent l'assistant, les interpréteurs autorisés (Node/Python) ainsi que votre propre terminal conservent des capacités étendues. En mode « Demander avant modification », les écritures effectuées par des sous-agents sont bloquées, car ces derniers n'ont pas accès au panneau de confirmation.
-- **Les captures d'écran sont de vraies entrées d'image :** le modèle `deepseek-flash` testé lit le texte et la mise en page. Les images très petites sont refusées ; le jugement fin des détails visuels reste une limite du modèle. Sous macOS, l'autorisation d'enregistrement d'écran est requise ; sous Linux, l'un des outils suivants est nécessaire : `grim`, `gnome-screenshot`, `spectacle`, `scrot` ou `ImageMagick`.
+- **Les captures d'écran sont de vraies entrées d'image :** le modèle `deepseek-flash` testé lit le texte et la mise en page. Les images très petites sont refusées ; le jugement fin des détails visuels reste une limite du modèle. Sous Linux, l'un des outils suivants est nécessaire : `grim`, `gnome-screenshot`, `spectacle`, `scrot` ou `ImageMagick`.
 - Le panneau Git ne propose pas d'interface pour les opérations de *push* ou de *merge* ; il permet uniquement de changer de branche et d'effectuer des *pulls*. Le terminal propose un shell par onglet, sans sélecteur de profil.
-- Le fichier DMG publié pour macOS est conçu pour l'architecture **aarch64** (Apple Silicon) ; une version pour processeurs Intel nécessiterait une cible de compilation spécifique ou une version universelle.
-- **Absence de signature numérique, de notarisation et de mise à jour automatique.** Windows SmartScreen et macOS Gatekeeper afficheront des avertissements, mais l'application reste installable.
-- Windows est testé sous Windows 11 et via la CI ; la version macOS est générée par la CI et n'a pas été testée sur une machine réelle.
+- **Absence de signature numérique, de notarisation et de mise à jour automatique.** Windows SmartScreen affichera un avertissement, mais l'application reste installable.
+- Windows est testé sous Windows 11 et via la CI.
 - Il n'existe pas encore de suite de tests de bout en bout (E2E) pour l'interface ; la CI exécute la compilation ainsi que les tests unitaires en Rust.
 - **La compression écarte les sorties d'outils.** Le résumé n'est écrit qu'à partir du texte de l'utilisateur et de l'assistant : un résultat d'outil antérieur au point de coupe disparaît — pas raccourci, disparu. L'application dit au modèle que tout ce qui précède est non vérifié pour ce tour, mais vous devez le savoir aussi : un nombre ou un hachage d'une partie antérieure est une preuve que vous n'avez plus.
 

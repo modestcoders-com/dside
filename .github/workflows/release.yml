@@ -1,4 +1,7 @@
-# Builds the installers for Linux, macOS and Windows on every version tag.
+# Builds the installers for Linux and Windows on every version tag.
+#
+# No macOS build: a DMG nobody can runtime-test is a promise the project cannot keep. The
+# code stays portable; the bundle returns when there is a Mac to check it on.
 #
 # A tag is the version: `v0.1.0` should match the version in package.json, Cargo.toml and
 # tauri.conf.json. The job creates a draft release and uploads the bundles to it; running the
@@ -15,7 +18,7 @@ permissions:
   contents: write
 
 jobs:
-  # Cheap insurance: the code is checked once before three platforms are bundled.
+  # Cheap insurance: the code is checked once before the installers are bundled.
   verify:
     runs-on: ubuntu-22.04
     steps:
@@ -50,9 +53,6 @@ jobs:
           - os: ubuntu-22.04
             bundles: deb,rpm,appimage
             artifact: linux
-          - os: macos-latest
-            bundles: dmg
-            artifact: macos
           - os: windows-latest
             bundles: nsis
             artifact: windows
@@ -106,13 +106,13 @@ jobs:
           echo "LDAI_VERSION=$VERSION" >> "$GITHUB_ENV"
           echo "LDAI_UPDATE_INFORMATION=gh-releases-zsync|modestcoders-com|dside|latest|DS.IDE_*_amd64.AppImage.zsync" >> "$GITHUB_ENV"
 
-      # Linux uses Secret Service; the native keyring bug lived on Windows/macOS. Run the
-      # library tests where those stores actually are, so the two-entry test has teeth.
-      - name: Build frontend for tests (Windows/macOS)
+      # Linux uses Secret Service; the native keyring bug lived on Windows. Run the library
+      # tests where that store actually is, so the two-entry test has teeth.
+      - name: Build frontend for tests (Windows)
         if: matrix.os != 'ubuntu-22.04'
         run: pnpm build
 
-      - name: Test library (Windows/macOS)
+      - name: Test library (Windows)
         if: matrix.os != 'ubuntu-22.04'
         run: cargo test --manifest-path src-tauri/Cargo.toml --lib
 
@@ -144,9 +144,6 @@ jobs:
           cd src-tauri/target/release
           tar -czf "DS.IDE-${GITHUB_REF_NAME}-linux-x86_64.tar.gz" DSIDE
 
-      # No zip step for macOS on purpose: Tauri deletes the .app after building the dmg and
-      # leaves a DS.IDE.app.tar.gz behind, which is exactly the archive we want.
-
       - name: AppImage update control file (Linux)
         if: matrix.os == 'ubuntu-22.04'
         run: bash scripts/appimage-zsync.sh
@@ -166,10 +163,8 @@ jobs:
             src-tauri/target/release/bundle/**/*.rpm
             src-tauri/target/release/bundle/**/*.AppImage
             src-tauri/target/release/bundle/**/*.AppImage.zsync
-            src-tauri/target/release/bundle/**/*.dmg
             src-tauri/target/release/bundle/**/*.exe
             src-tauri/target/release/*.tar.gz
-            src-tauri/target/release/bundle/macos/*.tar.gz
             *.zip
           if-no-files-found: warn
 

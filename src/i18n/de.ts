@@ -305,6 +305,7 @@ export const de = {
     empty: "Nichts gefunden.",
     session: "Sitzung",
     message: "Nachricht",
+    archived: "Archiviert",
   },
   question: {
     title: "Rückfrage",

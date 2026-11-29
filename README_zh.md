@@ -94,7 +94,7 @@ pnpm tauri dev
 pnpm tauri build
 ```
 
-构建产物位于 `src-tauri/target/release/bundle/` 目录下：Linux 系统下会生成 `.deb`、`.rpm` 和 `.AppImage` 文件（macOS 下生成 `.dmg`，Windows 下生成 `.nsis` 安装程序）。当在 GitHub 上打标签（tag）时，GitHub Actions 会自动构建适用于这三个平台（Linux、macOS、Windows）的版本；详情请参考 `.github/workflows/release.yml`。
+构建产物位于 `src-tauri/target/release/bundle/` 目录下：Linux 系统下会生成 `.deb`、`.rpm` 和 `.AppImage` 文件（Windows 下生成 `.nsis` 安装程序）。当在 GitHub 上打标签（tag）时，GitHub Actions 会自动构建适用于 Linux 和 Windows 的版本；详情请参考 `.github/workflows/release.yml`。
 
 **测试**
 
@@ -125,12 +125,11 @@ scripts/              小型工具（例如名称表导入工具）
 - 内置浏览器保留了原生窗口边框；目前尚未实现跨页面的统一工具栏。
 - 助手在首次运行时会确定其名称，之后无法更改。
 - **权限分级属于应用策略，而非操作系统层面的沙盒机制。** 虽然允许列表和“仅限工作区写入”的限制约束了助手，但它所调用的解释器（如 Node.js/Python）以及您自己的终端仍拥有较高权限。在“更改前询问”模式下，子代理（sub-agent）的写入操作会被拒绝，因为子代理无法访问询问面板。
-- **截图是真实的图像输入：** 经测试的 `deepseek-flash` 能读取其中的文字和布局。过小的图片会被拒绝；对视觉细节的精细判断仍受模型限制。在 macOS 上，需授予“屏幕录制”权限；在 Linux 上，则需安装 `grim`、`gnome-screenshot`、`spectacle`、`scrot` 或 `ImageMagick` 中的任一工具。
+- **截图是真实的图像输入：** 经测试的 `deepseek-flash` 能读取其中的文字和布局。过小的图片会被拒绝；对视觉细节的精细判断仍受模型限制。在 Linux 上，则需安装 `grim`、`gnome-screenshot`、`spectacle`、`scrot` 或 `ImageMagick` 中的任一工具。
 - Git 面板暂不支持推送（push）或合并（merge）操作，仅支持分支切换和拉取（pull）。终端中每个标签页对应一个 Shell，且暂不支持配置方案（profile）选择。
-- 目前发布的 macOS DMG 安装包仅支持 **aarch64**（Apple Silicon 架构）；若要在 Intel 架构上运行，则需通过 CI 构建其他版本或通用版本（Universal Build）。
-- **暂无签名安装程序、未经过公证（notarization），也不会自行安装更新。** Windows SmartScreen 和 macOS Gatekeeper 可能会弹出警告，但应用仍可正常安装。存在的是：Linux 上的 AppImage 借助随每次发布提供的 `.zsync` 控制文件自行更新（由 Shelly 这类更新器执行）；有新版本时，标题栏会显示一个小提示——它只打开发布页面，不会自行安装任何东西。
+- **暂无签名安装程序、未经过公证（notarization），也不会自行安装更新。** Windows SmartScreen 可能会弹出警告，但应用仍可正常安装。存在的是：Linux 上的 AppImage 借助随每次发布提供的 `.zsync` 控制文件自行更新（由 Shelly 这类更新器执行）；有新版本时，标题栏会显示一个小提示——它只打开发布页面，不会自行安装任何东西。
 - 每个桌面只运行一个实例：再次启动会把已打开的窗口带到前面，而不是打开第二个副本。
-- Windows 已在 Windows 11 和 CI 中测试；macOS 版本仅由 CI 构建，尚未在真实 Mac 硬件上测试。
+- Windows 已在 Windows 11 和 CI 中测试。
 - 暂无前端端到端（E2E）测试套件；CI 负责执行构建及 Rust 单元测试。
 - **压缩会丢弃工具输出。** 摘要只根据用户与助手的文本写成，因此折叠点之前的工具结果会消失——不是被缩短，而是消失。应用会告诉模型此前的内容在本轮中未经验证，但你也应当知道：更早段落里的数字或哈希，是你已经不再持有的证据。
 

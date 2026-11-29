@@ -426,6 +426,9 @@ pub struct SearchHit {
     pub snippet: String,
     /// The session's workspace; empty for the global search dialog, named for recall.
     pub workspace: String,
+    /// True for a hit in an archived session. The dialog labels it and restores the thread on
+    /// open: archiving puts work away, it does not make it unfindable.
+    pub archived: bool,
 }
 
 /// One result of the companion's own recall: a stored note or a line from an earlier
@@ -1409,7 +1412,7 @@ impl Db {
 
         let mut sessions = conn
             .prepare(
-                "SELECT id, title, COALESCE(workspace, '') FROM sessions
+                "SELECT id, title, COALESCE(workspace, ''), archived FROM sessions
                  WHERE title LIKE ?1
                    AND (?2 = '' OR COALESCE(workspace, '') = '' OR workspace = ?2)
                  ORDER BY updated_at DESC LIMIT ?3",
@@ -1421,23 +1424,25 @@ impl Db {
                     row.get::<_, String>(0)?,
                     row.get::<_, String>(1)?,
                     row.get::<_, String>(2)?,
+                    row.get::<_, i32>(3)? != 0,
                 ))
             })
             .map_err(|error| error.to_string())?;
         for row in rows {
-            let (id, title, workspace) = row.map_err(|error| error.to_string())?;
+            let (id, title, workspace, archived) = row.map_err(|error| error.to_string())?;
             hits.push(SearchHit {
                 kind: "session".to_string(),
                 session_id: id,
                 snippet: title.clone(),
                 session_title: title,
                 workspace,
+                archived,
             });
         }
 
         let mut messages = conn
             .prepare(
-                "SELECT m.session_id, s.title, COALESCE(s.workspace, ''), m.content
+                "SELECT m.session_id, s.title, COALESCE(s.workspace, ''), m.content, s.archived
                  FROM messages m JOIN sessions s ON s.id = m.session_id
                  WHERE m.content LIKE ?1 AND m.role IN ('user', 'assistant')
                    AND (?3 = '' OR COALESCE(s.workspace, '') = '' OR s.workspace = ?3)
@@ -1451,11 +1456,12 @@ impl Db {
                     row.get::<_, String>(1)?,
                     row.get::<_, String>(2)?,
                     row.get::<_, Option<String>>(3)?,
+                    row.get::<_, i32>(4)? != 0,
                 ))
             })
             .map_err(|error| error.to_string())?;
         for row in rows {
-            let (session_id, session_title, workspace, content) =
+            let (session_id, session_title, workspace, content, archived) =
                 row.map_err(|error| error.to_string())?;
             hits.push(SearchHit {
                 kind: "message".to_string(),
@@ -1463,6 +1469,7 @@ impl Db {
                 session_title,
                 snippet: snippet_around(&content.unwrap_or_default(), trimmed, 140),
                 workspace,
+                archived,
             });
         }
 
@@ -3212,6 +3219,26 @@ mod tests {
                 .iter()
                 .any(|hit| hit.kind == "message" && hit.snippet.contains("Worker")),
             "message hit with snippet expected"
+        );
+        assert!(
+            by_body.iter().all(|hit| !hit.archived),
+            "an active session's hits are not archived"
+        );
+
+        // Archiving hides a thread from the rail, not from search. The hit has to say so, or
+        // the dialog opens a thread the title bar cannot name.
+        db.set_session_archived("s1", true).unwrap();
+        let archived = db.search("Monaco", 20).unwrap();
+        let hit = archived
+            .iter()
+            .find(|hit| hit.kind == "session")
+            .expect("an archived thread is still found by title");
+        assert!(hit.archived, "the hit reports the archive state");
+        let body = db.search("Worker", 20).unwrap();
+        assert!(
+            body.iter()
+                .any(|hit| hit.kind == "message" && hit.archived),
+            "a message hit reports the archive state too"
         );
 
         assert!(db.search("   ", 20).unwrap().is_empty(), "blank query");

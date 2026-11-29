@@ -32,12 +32,21 @@ DeepSeek. Seven weeks without a handover is not a schedule, it is a pattern.
   concrete tasks with what a good and a bad answer look like, scored before and after. It is still
   unmeasured: that needs ten real conversations and the user's judgement.
 
-## What is left before the freeze
+## Done: the ten companion checks (2026-11-29)
 
-- **Run the ten checks.** The one measurement nobody else can do. Same model, same permission
-  stage, fresh thread for each task.
-- **Then decide: ship or stop.** If ship: 0.6.8 with the plugin round and the companion round, then
-  the package for DeepSeek. If stop: a final README line and this file closed, tags untouched.
+Ten tasks, ten fresh threads, one model, one permission stage, in a debug build against a copy of
+the database. Nine are `erfüllt`; task 7 ("make the page prettier") is `teilweise` — the change
+came before the explanation, which is the one place a stricter "say what you understood first"
+rule would have caught. The table and what else the runs showed are in
+`docs/companion-checks.md`; there is no "before" column, because the prompt change predates the
+first measurement, and a number invented for it would be worse than an empty cell.
+
+The check that was worth the most: a project with an intentionally empty test script. The
+companion refused to call it green, quoted why, and asked for a real build — then, on a real
+crate, forced a recompilation and quoted compile output, test results and both exit codes.
+
+**Decided:** ship. 0.6.10 carries the companion round, the plugin round, the checks and the
+repairs below; the package for DeepSeek follows the release.
 
 ## Done: the ten technical checks (2026-11-25/26)
 
@@ -63,23 +72,21 @@ and it needs a model call and a judgement — see `docs/companion-checks.md`.
   tools, see PROGRESS §142). Raising the number itself is not needed any more: the ceiling grants
   twice the work and ends with a hand-over instead of a cut.
 
-## Found by QA
+## Found by QA, now fixed (0.6.10)
 
-Not fixed, because each one is a decision rather than a slip. See `docs/qa-log.md` for the runs.
+Both were decisions before they were code; both were decided and built in this round.
 
-- **A search hit in an archived thread opens without a title.** `sessions_list` returns only
-  unarchived threads, and the title bar derives its text from that list; search does not filter by
-  the archive flag, so a hit in an archived thread opens the conversation while the header stays
-  empty and the rail shows no active entry. Verified against the same flow on an unarchived thread,
-  where both are correct. The open question is what should happen: exclude archived threads from
-  search (loses the main reason to archive instead of delete), show them read-only, or unarchive on
-  open. Frontend-only, and this project has no frontend test runner — a Rust test would not cover it.
-- **Two conventions for comparing paths.** `samePath` in `src/lib/projects.ts` compares without
-  regard for case, and `groupByProject` groups by the raw path, while `plugins::path_key` on the
-  Rust side lowercases on Windows. Two spellings of the same folder (`C:\Users\…\Proj` vs
-  `c:\users\…\proj`) would therefore count as two projects in the rail and as one in the plugin
-  lookup. Not measured — it cannot happen on Linux. Worth one shared helper the next time either
-  side is touched; nothing observed is broken today.
+- **A search hit in an archived thread opens without a title.** Decided: search keeps finding
+  archived threads — that is what an archive is for — and the hit says `Archiviert`. Opening it
+  restores the thread (`session_archive` with `archived: false`, then reload the list), which is
+  what gives the header a title and the rail an entry. Verified in the debug build; the Rust test
+  now checks that a hit carries the archive state. See `docs/qa-log.md`, 29.11.
+- **Two conventions for comparing paths.** Now one rule, applied in both languages: trailing
+  separators go, and a path spelled the way Windows spells one (drive letter or UNC prefix) is
+  compared without case. `src/lib/projects.ts` (`pathKey`/`samePath`/`groupByProject`),
+  `plugins::path_key` and the plugins panel use it. The rule follows the path, not the machine, so
+  it is the same in a plain `vite build` and testable on Linux — `scripts/check-projects.mjs` runs
+  in `pnpm build`, and `path_keys_fold_case_only_for_a_windows_spelling` in Rust.
 
 ## Done in 0.6.5 (published 2026-11-15)
 
@@ -230,9 +237,10 @@ Each one is a page in `docs/specs/`. The decisions are taken; what remains is th
   Exit code in the release path. Our own model in a clean session, **not** a free-tier one: the
   task is judging whether evidence supports a claim, and a weak model agrees with confident prose —
   which is the failure being fixed.
-- **No window before the state it needs** — `docs/specs/startup-window.md`. **First step built** (the flag); creating the window in `setup` is still open. An `app_ready` flag
-  plus a frontend gate closes the Windows race; creating the main window inside `setup` is the
-  thorough version and stays the second step, because it reworks four start-up paths at once.
+- **No window before the state it needs** — `docs/specs/startup-window.md`. **Built, both parts
+  that the spec asks for**: the `app_ready` flag and the frontend gate. The spec's "why not create
+  the window in `setup`" still holds — it would rework four start-up paths that are known to work,
+  untested on the machine that had the fault. That rework is unbuilt on purpose, not pending.
 
 ## Known limits, not planned work
 
@@ -244,14 +252,17 @@ Each one is a page in `docs/specs/`. The decisions are taken; what remains is th
   deadlocked on Windows (§125) — and with 0.6.4 the browser window was confirmed working on that
   machine. Other sync commands have not been audited for the same pattern; anything that waits for
   the event loop must be `async`.
-- **The main window may exist before `setup` has managed `Db` and `SecretStore`.** On the older
-  Windows machine the webview asked first: state-free commands answered, stateful ones failed
-  (`settings_all`, `secret_status`, `sessions_list`), and the UI then wrote its defaults over the
-  stored values. The 0.6.5 changes make the boot steps independent and stop a read failure from
-  looking like an empty database — the race itself is still there. The honest fix is to create the
-  main window inside `setup`, after `app.manage`, which means reworking the splash handover.
-- Windows and macOS builds are unsigned. The Windows build has now run on real hardware (0.6.4:
-  window, browser window, editor detection with zero editors); macOS still has not.
+- **The main window may exist before `setup` has managed `Db` and `SecretStore`.** Closed by the
+  `app_ready` flag (0.6.7): the interface asks a state-free command and waits before the first
+  stateful one, and the 0.6.5 retries stay as the second belt. Creating the window inside `setup`
+  was the thorough alternative and is deliberately not built: `docs/specs/startup-window.md` says
+  why — it reworks four start-up paths that are known to work, and there is no Windows machine
+  here to test the rework on. It becomes the next step only if a new report names the same race.
+- **Windows builds are unsigned.** The Windows build has run on real hardware (0.6.4: window,
+  browser window, editor detection with zero editors). There is **no macOS build any more**: a DMG
+  that nobody can runtime-test is a promise the project cannot keep, so the release workflow builds
+  Linux and Windows only. The code stays portable; the bundle returns when there is a Mac to check
+  it on.
 - Sandbox-only code paths are now unreachable: `FLATPAK_ID` in `lib.rs`, `portal.rs` and
   `in_sandbox` in `capture.rs` exist for a package that is no longer built. Harmless, but dead —
   remove them when the next change touches capture or the data directory.

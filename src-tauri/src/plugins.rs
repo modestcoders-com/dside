@@ -174,15 +174,23 @@ fn split_tool<'a>(name: &'a str, plugin: &Plugin) -> Option<&'a str> {
     name.strip_prefix(&prefix)
 }
 
-/// Two spellings of the same folder must not become two projects. Trailing separators go, and on
-/// Windows the comparison ignores case.
+/// Two spellings of the same folder must not become two projects. Trailing separators go, and a
+/// path spelled the way Windows spells one (drive letter or UNC prefix) is compared without case.
+///
+/// The rule is decided by the path, not by the machine: `src/lib/projects.ts` applies the same
+/// one, and it has no OS to ask during a plain `vite build`. Keep the two in sync.
 fn path_key(path: &str) -> String {
     let trimmed = path.trim().trim_end_matches(['/', '\\']);
-    if cfg!(windows) {
+    if windows_spelling(trimmed) {
         trimmed.to_lowercase()
     } else {
         trimmed.to_string()
     }
+}
+
+fn windows_spelling(path: &str) -> bool {
+    let bytes = path.as_bytes();
+    matches!(bytes, [letter, b':', ..] if letter.is_ascii_alphabetic()) || path.starts_with("\\\\")
 }
 
 /// The folders scanned for plugins: the app's own `plugins/`, plus one folder the user named in
@@ -946,11 +954,14 @@ mod tests {
     }
 
     #[test]
-    fn path_keys_drop_trailing_separators() {
+    fn path_keys_fold_case_only_for_a_windows_spelling() {
         assert_eq!(path_key("/home/me/project/"), "/home/me/project");
         assert_eq!(path_key("/home/me/project"), "/home/me/project");
-        #[cfg(windows)]
+        // Same key on every machine: the rule follows the path, not the OS the test runs on.
+        assert_eq!(path_key("/Home/Me/Project"), "/Home/Me/Project");
         assert_eq!(path_key("C:\\Work\\Project\\"), "c:\\work\\project");
+        assert_eq!(path_key("C:/Work/Project"), "c:/work/project");
+        assert_eq!(path_key("\\\\Server\\Share\\Project\\"), "\\\\server\\share\\project");
     }
 
     #[cfg(unix)]

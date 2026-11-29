@@ -305,6 +305,7 @@ export const ru: Messages = {
     empty: "Ничего не найдено.",
     session: "Сессия",
     message: "Сообщение",
+    archived: "Архив",
   },
   question: {
     title: "Вопрос",

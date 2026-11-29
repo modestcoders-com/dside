@@ -302,3 +302,23 @@ Suchtreffer in einem archivierten Thread, der ohne Titel öffnet (offen, `TODO.m
 
 Was diese Läufe **nicht** zeigen: den Begleiter selbst. Kein Modellaufruf, also kein Urteil über
 die Qualität seiner Arbeit — dafür gibt es `docs/companion-checks.md` und den Nutzer.
+
+---
+
+## 2026-11-29 — Fund nachgeprüft: Suchtreffer im Archiv — bestanden, behoben
+
+Der am 25.11. offen gelassene Fall (ein Treffer in einem archivierten Thread öffnete den Verlauf,
+aber Kopfzeile und Seitenleiste blieben leer) ist entschieden und gebaut. Die Entscheidung: Die
+Suche findet archivierte Threads weiterhin — dafür ist ein Archiv da —, der Treffer trägt das
+Abzeichen „Archiviert", und das Öffnen holt den Thread zurück (`session_archive` mit `archived:
+false`, dann `sessions_list` neu laden). Erst dadurch hat die Kopfzeile einen Titel, denn sie
+liest den aktiven Thread aus der Liste, und die enthält Archiviertes nicht.
+
+Nachgeprüft im Debug-Build gegen eine Kopie der Datenbank: Suche nach einem Wort aus dem Titel
+ergab genau einen Treffer mit den Abzeichen „Sitzung" und „Archiviert". Ein Klick schloss den
+Dialog, lud 24 Nachrichtenzeilen, die Kopfzeile zeigte „Unheimliche Begegnung der vierten Art",
+die Seitenleiste einen aktiven Eintrag, und in der Datenbank stand `archived = 0` für genau diese
+Sitzung. Kein anderer Datensatz wurde angefasst.
+
+Der Rust-Test `search_finds_sessions_and_messages` prüft jetzt zusätzlich, dass ein Treffer den
+Archiv-Zustand meldet (`archived` im `SearchHit`), für Titel- und Nachrichtentreffer.

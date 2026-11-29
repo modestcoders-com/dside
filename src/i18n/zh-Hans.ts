@@ -303,6 +303,7 @@ export const zhHans: Messages = {
     empty: "未找到结果。",
     session: "会话",
     message: "消息",
+    archived: "已归档",
   },
   question: {
     title: "追问",

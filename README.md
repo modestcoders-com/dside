@@ -91,7 +91,7 @@ pnpm tauri build
 ```
 
 Produces `src-tauri/target/release/bundle/`: `.deb`, `.rpm` and `.AppImage` on Linux
-(`dmg` on macOS, `nsis` on Windows). GitHub Actions builds all three platforms on a tag;
+(and `nsis` on Windows). GitHub Actions builds Linux and Windows on a tag;
 see `.github/workflows/release.yml`.
 
 ## Test
@@ -126,13 +126,12 @@ scripts/              small tools (e.g. the name-table importer)
 - The integrated browser carries native window chrome; there is no shared toolbar above several pages yet.
 - The partner chooses its name once, and it cannot be changed afterwards.
 - **Permission stages are a policy, not an OS sandbox.** The allowlist and workspace-only write path restrict the companion, but allowed interpreters (node/python) and your own terminal remain powerful. In Ask before changes, sub-agent writes are denied because the sub-agent cannot reach the question panel.
-- **Screenshots are image parts:** the tested `deepseek-flash` reads text and layout from them. Very small images are rejected; fine visual judgement remains a model limitation. On macOS, Screen Recording permission is required; Linux needs one of grim/gnome-screenshot/spectacle/scrot/ImageMagick.
+- **Screenshots are image parts:** the tested `deepseek-flash` reads text and layout from them. Very small images are rejected; fine visual judgement remains a model limitation. Linux needs one of grim/gnome-screenshot/spectacle/scrot/ImageMagick.
 - The Git panel has no push or merge UI; it has branch switching and pull. The terminal has
   one shell per tab and no profile picker.
-- The published macOS DMG is **aarch64** (Apple Silicon); Intel needs another CI target or a universal build.
-- No signed installers, no notarization, no self-installing updater. Windows SmartScreen and macOS Gatekeeper warn; the app is still installable. What does exist: the Linux AppImage updates itself through the `.zsync` control file shipped with each release (an updater such as Shelly performs it), and every build shows a small hint in the title bar when a newer release exists elsewhere — it opens the release page rather than installing anything.
+- No signed installers, no notarization, no self-installing updater. Windows SmartScreen warns; the app is still installable. What does exist: the Linux AppImage updates itself through the `.zsync` control file shipped with each release (an updater such as Shelly performs it), and every build shows a small hint in the title bar when a newer release exists elsewhere — it opens the release page rather than installing anything.
 - One instance per desktop: starting it again brings the existing window forward instead of opening a second copy.
-- Windows is tested on Windows 11 and in CI. The macOS build is CI-only and has not been runtime-tested on a Mac.
+- Windows is tested on Windows 11 and in CI.
 - No frontend E2E suite yet; CI runs the build and the Rust unit tests.
 - **Compression drops tool outputs.** A summary is written from user and assistant text only, so a tool result from before the fold point is gone — not shortened, gone. The app tells the model that anything from before is unverified in this turn, but you should know it too: a number or a hash from an earlier stretch is evidence you no longer hold.
 

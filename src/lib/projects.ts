@@ -14,10 +14,29 @@ export function projectLabel(path: string): string {
   return path.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || path;
 }
 
-/** Compares two folders the way the file system might spell them (trailing slashes). */
+/** A folder path without its trailing separators, for display. */
+export function trimPath(path: string): string {
+  return path.trim().replace(/[\\/]+$/, "");
+}
+
+/**
+ * A path spelled the way Windows spells one: a drive letter or a UNC prefix. The file system
+ * on such a drive ignores case, so `C:\Work\Proj` and `c:\work\proj` are the same folder.
+ * The rule is decided by the path, not by the OS this code runs on, so it is the same in a
+ * `vite build` (which knows no platform) and in the Rust `plugins::path_key` — keep the two in
+ * sync when either changes.
+ */
+const WINDOWS_SPELLING = /^(?:[a-zA-Z]:|[\\/]{2})/;
+
+/** The comparison key for a folder. Display the path itself, compare this. */
+export function pathKey(path: string): string {
+  const trimmed = trimPath(path);
+  return WINDOWS_SPELLING.test(trimmed) ? trimmed.toLowerCase() : trimmed;
+}
+
+/** Compares two folders the way the file system might spell them (trailing slashes, case). */
 export function samePath(a: string, b: string): boolean {
-  const normalize = (value: string) => value.replace(/[\\/]+$/, "");
-  return normalize(a) === normalize(b);
+  return pathKey(a) === pathKey(b);
 }
 
 /** True when `path` is a direct child of `root`. */
@@ -55,10 +74,12 @@ export function groupByProject<T extends { id: string; workspace: string }>(
       loose.threads.push(thread);
       continue;
     }
-    const key = thread.workspace.replace(/[\\/]+$/, "");
+    // The key folds case on a Windows path; the group keeps the first spelling for display
+    // and for the folder a click activates.
+    const key = pathKey(thread.workspace);
     const group = groups.get(key) ?? {
-      workspace: key,
-      label: projectLabel(key),
+      workspace: trimPath(thread.workspace),
+      label: projectLabel(thread.workspace),
       threads: [],
     };
     group.threads.push(thread);

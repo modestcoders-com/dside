@@ -305,6 +305,7 @@ export const en: Messages = {
     empty: "Nothing found.",
     session: "Session",
     message: "Message",
+    archived: "Archived",
   },
   question: {
     title: "Question",

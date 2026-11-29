@@ -93,7 +93,7 @@ Al iniciar la aplicación por primera vez, aparecerá un asistente de configurac
 pnpm tauri build
 ```
 
-Genera los archivos en `src-tauri/target/release/bundle/`: `.deb`, `.rpm` y `.AppImage` en Linux (además de `.dmg` en macOS y `.nsis` en Windows). GitHub Actions compila la aplicación para las tres plataformas al crear una etiqueta (tag); consulta el archivo `.github/workflows/release.yml`.
+Genera los archivos en `src-tauri/target/release/bundle/`: `.deb`, `.rpm` y `.AppImage` en Linux (además de `.nsis` en Windows). GitHub Actions compila la aplicación para Linux y Windows al crear una etiqueta (tag); consulta el archivo `.github/workflows/release.yml`.
 
 ### Pruebas
 
@@ -124,11 +124,10 @@ Preferimos informarte desde el principio antes de que lo descubras por las malas
 - El navegador integrado conserva los elementos nativos de la ventana; por ahora, no existe una barra de herramientas compartida entre distintas páginas.
 - El asistente elige su nombre una sola vez y este no puede cambiarse posteriormente.
 - **Los niveles de permisos son una política interna, no un entorno aislado (sandbox) a nivel de sistema operativo.** Aunque la lista de permitidos (allowlist) y la restricción de escritura al área de trabajo limitan al asistente, los intérpretes autorizados (como Node o Python) y tu propia terminal siguen siendo herramientas potentes. En el modo «Preguntar antes de cambios», las operaciones de escritura por parte de subagentes se bloquean, ya que estos no tienen acceso al panel de confirmación.
-- **Las capturas son entradas de imagen reales:** el `deepseek-flash` probado lee texto y diseño. Las imágenes muy pequeñas se rechazan; el juicio fino de detalles visuales sigue siendo una limitación del modelo. En macOS, es necesario conceder permiso de grabación de pantalla; en Linux, se requiere alguna de estas herramientas: `grim`, `gnome-screenshot`, `spectacle`, `scrot` o `ImageMagick`.
+- **Las capturas son entradas de imagen reales:** el `deepseek-flash` probado lee texto y diseño. Las imágenes muy pequeñas se rechazan; el juicio fino de detalles visuales sigue siendo una limitación del modelo. En Linux, se requiere alguna de estas herramientas: `grim`, `gnome-screenshot`, `spectacle`, `scrot` o `ImageMagick`.
 - El panel de Git no incluye funciones para realizar *push* o *merge*; solo permite cambiar de rama y realizar *pull*. La terminal ofrece una sesión de shell por pestaña, sin opción para seleccionar perfiles.
-- El archivo DMG publicado para macOS es de arquitectura **aarch64** (Apple Silicon); para procesadores Intel, sería necesario un objetivo de compilación (CI target) distinto o una versión universal.
-- **No hay instaladores firmados, ni certificación (notarización), ni actualizaciones automáticas.** Es posible que Windows SmartScreen o macOS Gatekeeper muestren advertencias, pero la aplicación sigue siendo instalable.
-- Windows está probado en Windows 11 y en CI; la versión de macOS solo se genera en CI y no se ha probado en hardware real.
+- **No hay instaladores firmados, ni certificación (notarización), ni actualizaciones automáticas.** Es posible que Windows SmartScreen muestre advertencias, pero la aplicación sigue siendo instalable.
+- Windows está probado en Windows 11 y en CI.
 - Aún no existe una suite de pruebas de extremo a extremo (E2E) para el *frontend*; la CI ejecuta la compilación y las pruebas unitarias en Rust.
 - **La compresión descarta las salidas de herramientas.** El resumen se escribe solo con el texto del usuario y del asistente, así que un resultado de herramienta anterior al corte desaparece: no se acorta, desaparece. La app le dice al modelo que todo lo anterior está sin verificar en este turno, pero tú deberías saberlo también: un número o un hash de un tramo anterior es una prueba que ya no tienes.
 
