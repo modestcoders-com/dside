@@ -6404,3 +6404,28 @@ Einstellungen folgt dem gewählten Namen. In einer Kopie mit `partnerName = "Zig
 `refreshPartnerName` am Start **und am Ende jedes Zuges im offenen Thread** setzt (dort, wo der Name
 gewählt oder das Vertrauensmaß überschritten werden kann). Also nicht mitten im Zug, sondern wenn er
 endet — und das ist genau der Moment, in dem die Wahl passiert.
+
+## 146. Korrektur: das AppImage *setzt* PYTHONHOME (2026-11-29)
+
+Beim Nachsehen für seine Frage nach den Slash-Befehlen fiel etwas anderes auf: Der laufende Prozess
+trägt `PYTHONHOME=/tmp/.mount_<id>/usr/` und `PYTHONPATH=/tmp/.mount_<id>/usr/share/pyshared/:`.
+
+**Das widerspricht dem, was in §142 und §143 steht** („unser AppImage setzt die Variablen nicht; im
+AppRun, in den Hooks und im Binary gesucht: null Treffer"). Der Fehler war die Suchstelle: Ich hatte
+die `AppRun`-Datei **im AppDir** geprüft, aber die Variablen setzt die **AppImage-Laufzeit** — die
+Hülle um das AppDir. Beweis: Ich habe das Paket mit `env -u PYTHONHOME -u PYTHONPATH` gestartet, und
+der Prozess trug danach trotzdem beide Variablen auf seinen eigenen Mount.
+
+Was **richtig** bleibt: `child_env` entfernt genau diese Werte für jedes Kind (`belongs_to_bundle`
+erkennt `/.mount_` und den `APPDIR`-Präfix; `PYTHONHOME` über `without_bundle_single`, `PYTHONPATH`
+Eintrag für Eintrag). Der Test `the_bundles_python_variables_are_dropped` prüft genau diese Form
+(`PYTHONHOME=/tmp/.mount_abc/usr/`, `PYTHONPATH` mit eigenem und Bundle-Eintrag), und der Kommentar
+dort hatte die Wahrheit von Anfang an: „the AppImage sets PYTHONHOME to its own `usr/`".
+
+Damit stimmt auch die Werkzeugbeschreibung, die seit §143 sagt, das Umwickeln mit
+`env -u PYTHONHOME` ändere nichts — aber sie stimmt aus dem *richtigen* Grund: nicht weil das Bundle
+die Variablen nicht setzt, sondern weil seine Kinder sie nicht mehr erben. Zwischen 0.6.2 und 0.6.6
+war der Wrapper nötig; seit 0.6.7 nicht mehr.
+
+Lehre, die ich mir notiere: Ein Befund über die Umgebung wird am **laufenden Prozess** gemessen
+(`/proc/<pid>/environ`), nicht an der Datei, die ihn meiner Meinung nach startet.
