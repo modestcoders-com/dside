@@ -6500,10 +6500,10 @@ Seine Frage: *„Willst Du mal nachschauen, weshalb ‚max_turns' langsam Standa
 doch höher ansetzen? Hattest Du meinen Vorschlag … erwägt?"*
 
 **Der erste Teil ist gemessen und peinlich einfach.** Sein laufendes Paket
-(`ds.ide_0.6.9_amd64-v0.6.8.AppImage`) ist vom **26.11., 19:59** — das Binary im Mount trägt genau
-diesen Zeitstempel. Der Checkpoint wurde am **27.11., 17:06** committet (`8f4d5b6`). In der Binary
-stehen weder „final round without tools" noch der Review-Text; `end_turn` schon. Er läuft also die
-Fassung mit der **harten Wand bei 24 Runden**, eine Stunde vor der Reparatur gebaut.
+(`~/.local/bin/ds.ide_0.6.9_amd64-v0.6.8.AppImage`) enthält keine Spur des Checkpoints — weder
+„final round without tools" noch den Review-Text; `end_turn` schon. Er lief also die Fassung mit der
+**harten Wand bei 24 Runden**. Wie er dorthin kam, steht in §149 — meine erste Erklärung hier war
+falsch.
 
 Dazu kommt der zweite Grund, und der ist in den Daten: Die Grenze steht **seit dem ersten Commit
 (15.10.) auf 24**, die Aufgaben sind aber gewachsen. Werkzeugaufrufe pro Zug, aus seiner echten
@@ -6548,3 +6548,47 @@ allen sechs Sprachen behauptet nichts Falsches mehr.
 
 Offen und ehrlich: Bei 24/24 habe ich den Checkpoint nicht live gesehen, nur bei 1/2. Was fehlt,
 ist ein echter Zug, der die 24 Runden ausschöpft — dafür braucht es seine Arbeit, nicht meine.
+
+## 149. Korrektur: das Update hat funktioniert, der Prozess nicht (2026-11-30)
+
+Seine Rückfrage: *„Sonderbarerweise habe ich nur das hier hinterlegt: …v0.6.10.AppImage. Woher
+kommt die ??? Version, die Du findest? Shelly-Update wieder fehlgeschlagen?"*
+
+**Nichts ist fehlgeschlagen. Es läuft nur noch das alte Binary.** Drei Messungen:
+
+- Die Datei auf der Platte ist **byte-gleich** mit dem Release-Asset: 90.860.024 Bytes, SHA-256
+  `d09037b9…f525bd`, genau der Digest, den GitHub für `DS.IDE_0.6.10_amd64.AppImage` führt. Das
+  Binary darin enthält den Checkpoint („final round without tools", „Checkpoint: this turn has used
+  its"). 0.6.10 ist also **installiert**.
+- Der laufende Prozess (pid 49596) wurde **Sa 28.11., 07:00:33** gestartet; `/proc/49596/exe` zeigt
+  auf den alten Pfad mit dem Zusatz `(deleted)`. Seine FUSE-Einbindung `/tmp/.mount_ds.ideJnJMOK`
+  hängt weiter am alten Inode. Gestartet heißt: der Prozess behält seine Datei, auch wenn zsync sie
+  unter ihm ersetzt.
+- Shellys Zustand (`~/.config/shelly/appimage-metadata-v2.db`, JSON) erklärt den Namen:
+  `name: DS.IDE_0.6.9_amd64`, `version: 0.6.10`, `release_tag: v0.6.10`. Der mittlere Teil des
+  Dateinamens ist **eingefroren** vom Tag der Aufnahme — damals war es ein 0.6.9-Build —, und Shelly
+  hängt bei jedem Update nur den Release-Tag an. Darum `ds.ide_0.6.9_amd64-v0.6.10.AppImage`:
+  Identität aus der 0.6.9-Zeit, Inhalt von v0.6.10.
+
+**Meine Erklärung in §148 war falsch.** Ich hatte den Zeitstempel *im* Paket (26.11., 19:59 — das ist
+die Bauzeit) für den Startzeitpunkt gehalten und daraus geschlossen, er habe nie aktualisiert. Er hat
+aktualisiert; er hat nur nicht neu gestartet. Der Schluss (er lief ohne Checkpoint) bleibt richtig,
+die Begründung war es nicht.
+
+**Und ein Fund, der mehr wiegt als der Name.** Shelly hatte die Datei vorher schon einmal
+synchronisiert, und zwar auf `v0.6.8` — der alte Dateiname endet auf `-v0.6.8`. zsync vergleicht
+keine Versionen, es gleicht Bytes ab: Ein selbst gebauter 0.6.9-Build, dessen Update-Zeiger auf
+`latest` zeigt, wird beim nächsten Lauf **auf die neueste Veröffentlichung zurückgesetzt** — hier
+also von 0.6.9 auf v0.6.8. Das ist genau der Weg, auf dem der Checkpoint wieder verschwinden konnte,
+ohne dass jemand etwas zurückgerollt hat. Ob sein lokaler Build den Checkpoint schon enthielt, lässt
+sich nicht mehr belegen — die Datei ist ersetzt.
+
+Zwei Konsequenzen, beide in `TODO.md` notiert und **nicht** gebaut:
+
+- **Ein Update in place ist für den laufenden Prozess unsichtbar.** Wegen der Einzelinstanz würde ein
+  Start des neuen Pakets nur das alte Fenster nach vorn holen. Es braucht ein echtes Beenden (Tray →
+  Beenden) und einen Start. Die Oberfläche sagt das nirgends; sie zeigt nur „neuere Version
+  vorhanden" und öffnet die Release-Seite — was für einen, der den AppImage selbst aktualisiert,
+  die falsche Auskunft ist.
+- **Ein lokaler Build mit Release-Zeiger wird heruntergeladen.** Wer mit `LDAI_UPDATE_INFORMATION`
+  auf `latest` baut, darf den AppImage nicht in einen Updater legen, der nur Bytes abgleicht.

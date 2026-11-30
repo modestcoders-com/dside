@@ -88,6 +88,20 @@ Both were decisions before they were code; both were decided and built in this r
   it is the same in a plain `vite build` and testable on Linux — `scripts/check-projects.mjs` runs
   in `pnpm build`, and `path_keys_fold_case_only_for_a_windows_spelling` in Rust.
 
+## Found in daily use (2026-11-30)
+
+- **An update in place is invisible to the running process.** The AppImage on disk was replaced with
+  0.6.10 while a process started three days earlier kept running the old binary from its own FUSE
+  mount. Because of the single-instance lock, starting the new package only raises the old window —
+  so the update needs a real quit from the tray and a fresh start, and nothing in the UI says that.
+  The title-bar hint only says "a newer release exists" and opens the release page, which is the
+  wrong advice for someone whose file is already updated. Small fix, not built: compare the running
+  image's start time with the file's mtime and say "updated on disk — restart to finish it".
+- **A zsync updater downgrades a local build.** zsync compares bytes, not versions: a local build
+  whose `LDAI_UPDATE_INFORMATION` points at `latest` gets synced to the newest release — observed as
+  0.6.9 → v0.6.8. Anyone building locally should not put that file in an updater, or should build
+  without the update pointer. Worth a line in the packaging notes; not a code change.
+
 ## Done in 0.6.5 (published 2026-11-15)
 
 - **One instance.** A second start raises the existing window instead of adding a copy; seven of
