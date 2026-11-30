@@ -3515,6 +3515,7 @@ async fn run_turn(
     } else {
         "max_turns".to_string()
     });
+    event.rounds = Some(ledger.rounds());
     emit(app, event);
 
     if let Some(db) = app.try_state::<Db>() {

@@ -324,7 +324,7 @@ export const fr: Messages = {
     done: "Terminé",
     cancelled: "annulé",
     maxTurns:
-      "Le tour a atteint sa limite de tours ({rounds} ; chaque utilisation d’outil en compte un). Ce qui a été fait reste. Écrivez « continuer » pour poursuivre — cela ouvre un nouveau tour avec le budget complet.",
+      "Le tour a épuisé ses {rounds} tours. Ce qui a été fait reste. Écrivez « continuer » pour poursuivre — cela ouvre un nouveau tour avec le budget complet.",
     retry: "Réessayer",
   },
   model: {

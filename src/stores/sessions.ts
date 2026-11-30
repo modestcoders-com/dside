@@ -144,7 +144,12 @@ export function upsertToolActivity(activity: ToolActivity): void {
   parts.push({ kind: "tool", tool: activity });
 }
 
-export function endAssistantMessage(stopReason?: string): void {
+/**
+ * `rounds` is what the engine counted, not what this file assumes: since the ceiling became a
+ * checkpoint, a turn may run two budgets plus a closing round, and a sentence naming the first
+ * budget would be a number the turn did not use.
+ */
+export function endAssistantMessage(stopReason?: string, rounds?: number): void {
   const message = currentAssistant();
   if (message) {
     message.streaming = false;
@@ -161,7 +166,7 @@ export function endAssistantMessage(stopReason?: string): void {
     ) {
       message.error =
         stopReason === "max_turns"
-          ? t("engine.maxTurns", { rounds: MAX_ROUNDS_PER_TURN })
+          ? t("engine.maxTurns", { rounds: rounds ?? MAX_ROUNDS_PER_TURN })
           : stopReason;
     }
   }

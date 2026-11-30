@@ -182,6 +182,10 @@ pub struct EngineEvent {
     pub status: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub stop_reason: Option<String>,
+    /// Model rounds this turn actually used, on `turn_end`. Reported rather than derived: the
+    /// frontend names a budget of its own, and a checkpoint grants rounds beyond it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rounds: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub usage: Option<UsageEvent>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -199,6 +203,7 @@ impl EngineEvent {
             action: None,
             status: None,
             stop_reason: None,
+            rounds: None,
             usage: None,
             error: None,
         }

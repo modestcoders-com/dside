@@ -325,7 +325,7 @@ export const de = {
     done: "fertig",
     cancelled: "abgebrochen",
     maxTurns:
-      "Der Zug hat die Rundengrenze erreicht ({rounds} Runden, jede Werkzeugnutzung zählt als eine). Was bis hier entstanden ist, bleibt erhalten. Schreib „weiter“, wenn es fortgesetzt werden soll — dann beginnt ein neuer Zug mit vollem Budget.",
+      "Der Zug hat alle {rounds} Runden verbraucht, die ihm zustehen. Was bis hier entstanden ist, bleibt erhalten. Schreib „weiter“, wenn es fortgesetzt werden soll — dann beginnt ein neuer Zug mit vollem Budget.",
     retry: "Erneut versuchen",
   },
   model: {

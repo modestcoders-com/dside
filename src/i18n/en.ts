@@ -324,7 +324,7 @@ export const en: Messages = {
     done: "done",
     cancelled: "cancelled",
     maxTurns:
-      "The turn reached its round limit ({rounds} rounds; every tool use counts as one). What was done so far is kept. Write “continue” if it should go on — that starts a new turn with the full budget.",
+      "The turn used all {rounds} rounds it had. What was done so far is kept. Write “continue” if it should go on — that starts a new turn with the full budget.",
     retry: "Retry",
   },
   model: {

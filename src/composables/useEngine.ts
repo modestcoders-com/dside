@@ -306,7 +306,7 @@ function handleEvent(event: EngineEvent): void {
           }
         }
       }
-      endAssistantMessage(event.stopReason);
+      endAssistantMessage(event.stopReason, event.rounds);
       bumpTurnDiff();
       pendingAction.value = null;
       running.value = false;

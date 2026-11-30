@@ -101,6 +101,8 @@ export interface EngineEvent {
   };
   status?: string;
   stopReason?: string;
+  /** Model rounds the turn used, sent with `turn_end`. */
+  rounds?: number;
   action?: {
     id: string;
     kind: string;

@@ -6493,3 +6493,58 @@ zum Gegenprüfen. Der Punkt ist damit entschieden, nicht liegengeblieben.
 
 Geprüft: **146 Tests** grün (14 ignoriert), **557 i18n-Schlüssel** in sechs Katalogen, `pnpm build`
 grün, drei Manifeste auf 0.6.10. Die Zahlen kommen aus `pnpm status`, nicht aus dem Gedächtnis.
+
+## 148. Warum `max_turns` Standard wurde — und warum die Zahl nicht steigt (2026-11-30)
+
+Seine Frage: *„Willst Du mal nachschauen, weshalb ‚max_turns' langsam Standard wird? Müssen wir das
+doch höher ansetzen? Hattest Du meinen Vorschlag … erwägt?"*
+
+**Der erste Teil ist gemessen und peinlich einfach.** Sein laufendes Paket
+(`ds.ide_0.6.9_amd64-v0.6.8.AppImage`) ist vom **26.11., 19:59** — das Binary im Mount trägt genau
+diesen Zeitstempel. Der Checkpoint wurde am **27.11., 17:06** committet (`8f4d5b6`). In der Binary
+stehen weder „final round without tools" noch der Review-Text; `end_turn` schon. Er läuft also die
+Fassung mit der **harten Wand bei 24 Runden**, eine Stunde vor der Reparatur gebaut.
+
+Dazu kommt der zweite Grund, und der ist in den Daten: Die Grenze steht **seit dem ersten Commit
+(15.10.) auf 24**, die Aufgaben sind aber gewachsen. Werkzeugaufrufe pro Zug, aus seiner echten
+Datenbank (nur gelesen, `mode=ro`): 16.11. im Schnitt 3,0 · 17.11. 26,3 · 18.11. 62,1 · 29./30.11.
+48,6/51,1 — Spitze 137. Eine Grenze, die nie bewegt wurde, trifft auf Arbeit, die fünfzehnmal
+größer geworden ist. Das ist der ganze „Trend".
+
+**Sein Vorschlag ist gebaut, und zwar seit §142** — Selbstprüfung bei 24, dann 24 weitere Runden,
+dann eine letzte Runde ohne Werkzeuge. Zwei Abweichungen, beide bewusst:
+
+- Die Prüfung fragt nicht frei („bin ich wiederholt?"), sondern legt **gezählte Fakten** vor: welche
+  Werkzeuge wie oft, ob derselbe Befehl mehrfach lief, wie viele Dateien geschrieben wurden. Ein
+  Modell, das gefragt wird, ob es auf dem richtigen Weg ist, sagt ja; ein Modell, dem gesagt wird,
+  dass derselbe Build elfmal lief, muss damit umgehen.
+- Die Verlängerung wird **nicht** davon abhängig gemacht, ob er einen Fehler findet — sie kommt so
+  oder so. Ein Modell, das merkt, dass sein Weg falsch war, braucht die Runden, um ihn zu
+  korrigieren; sie ihm dann zu verweigern ließe den falschen Stand stehen. Die Bedingung liegt
+  stattdessen darin, wofür das zweite Budget ausgegeben wird: „change it now instead of spending
+  the second budget on the same mistake."
+
+**Live nachgeprüft, mit absichtlich kleinen Zahlen** (Budget 1, Verlängerung 2 — die ausgelieferten
+Werte sind 24/24, unverändert): Ein Auftrag über fünf voneinander abhängige Schritte, mit der
+ausdrücklichen Anweisung, Budgethinweise zu ignorieren. Im Log standen
+`engine: checkpoint in … after 1 of 3 rounds` und `engine: final round without tools in …`; danach
+kam ein Übergabebericht (was fertig und belegt ist, was offen ist, was als Nächstes käme), der Zug
+endete mit `end_turn` — **kein rotes Wort**. Interessanter Zwischenbefund aus dem ersten Lauf
+(Budget 3): Der Begleiter sah den Warnhinweis „noch 1 Runde", begann bewusst **keinen** halben
+Schritt und übergab von selbst, bevor der Checkpoint überhaupt greifen konnte.
+
+**Die Zahl bleibt trotzdem.** Die Basis zu verdoppeln hieße, die Selbstprüfung später anzusetzen —
+ein Modell, das im Kreis läuft, würde doppelt so viel verbrennen, bevor es gefragt wird. Und die
+Historien-Daten können nicht sagen, wie viele Runden die Arbeit *wirklich* braucht, weil jeder Zug
+bei 24 abgeschnitten wurde; die Schätzung aus den Werkzeug-Timestamps ist eine Obergrenze, die
+Wartezeiten auf Freigaben mitzählt. Wenn ein Monsterauftrag auch mit 49 Runden anschlägt, ist der
+nächste Hebel ein **zweiter Checkpoint**, nicht eine größere Basis.
+
+Nebenbei einen Fehler behoben, den die Untersuchung aufgedeckt hat: Die Meldung sagte „jede
+Werkzeugnutzung zählt als eine Runde" — falsch, ein Zug macht im Schnitt 2,5 Werkzeugaufrufe pro
+Runde. Und sie nannte die Zahl aus dem Frontend (24), obwohl der Zug bis zu 49 Runden haben kann.
+Der Motor meldet jetzt die tatsächlich verbrauchten Runden im `turn_end`-Ereignis, und der Satz in
+allen sechs Sprachen behauptet nichts Falsches mehr.
+
+Offen und ehrlich: Bei 24/24 habe ich den Checkpoint nicht live gesehen, nur bei 1/2. Was fehlt,
+ist ein echter Zug, der die 24 Runden ausschöpft — dafür braucht es seine Arbeit, nicht meine.
