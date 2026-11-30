@@ -6570,6 +6570,14 @@ kommt die ??? Version, die Du findest? Shelly-Update wieder fehlgeschlagen?"*
   hängt bei jedem Update nur den Release-Tag an. Darum `ds.ide_0.6.9_amd64-v0.6.10.AppImage`:
   Identität aus der 0.6.9-Zeit, Inhalt von v0.6.10.
 
+Nachtrag, weil er an seiner Erinnerung zweifelte: Er **hatte** neu gestartet. Die Boot-Historie
+zeigt einen Reboot am **Fr 27.11., 23:31** mit einem Kernelwechsel (7.3.6-1 → 7.3.6-3) — ein
+Systemupdate. Der DS.IDE-Prozess kam am **Sa 28.11., 07:00:33** hoch, also beim Anmelden über den
+Autostart. Der Fehler war nicht sein Gedächtnis, sondern meine Deutung des Prozessstarts: Ein
+Neustart des Rechners hilft einem Update auf der Platte nur dann, wenn die App danach **aus der
+neuen Datei** startet — was sie tat, während ein *zweiter* Start sie später nur noch nach vorn
+holte.
+
 **Meine Erklärung in §148 war falsch.** Ich hatte den Zeitstempel *im* Paket (26.11., 19:59 — das ist
 die Bauzeit) für den Startzeitpunkt gehalten und daraus geschlossen, er habe nie aktualisiert. Er hat
 aktualisiert; er hat nur nicht neu gestartet. Der Schluss (er lief ohne Checkpoint) bleibt richtig,
