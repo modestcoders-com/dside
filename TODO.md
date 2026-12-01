@@ -121,18 +121,24 @@ Both were decisions before they were code; both were decided and built in this r
 
 ## Ready, small, no design needed
 
-- **Drag & drop for images — noted 2026-12-01, not built.** Pasting a picture from the clipboard
-  works (`onPaste` in `Composer.vue` takes the clipboard's files); **dropping one does not exist**:
-  there is no `drop`/`dragover` handler anywhere in the frontend, so a file dragged onto the window
-  is not attached. Small and self-contained — the same `addImages()` the paste handler and the
-  picker already use, plus a drop zone that is visible only while a drag is over the window.
-  Worth doing with it: dropping the file *name* as text in the composer (a path that is not an
-  image), which is what people reach for when they drag a log file in.
+- **Drag & drop for images — noted 2026-12-01, not built.** There is no `drop`/`dragover` handler
+  anywhere in the frontend, so a file dragged onto the window is not attached. Small and
+  self-contained — the same attach path the paste handler uses, plus a drop zone that is visible
+  only while a drag is over the window. Worth doing with it: dropping a file that is *not* an image
+  as its path in the composer, which is what people reach for when they drag a log file in.
 
   Deliberately **no cap on the number of attachments** — measured: 23 pictures in one message are
   accepted by the composer, and nothing in the code limits the count. Each becomes its own
   `image_url` part. What is *not* measured is whether a request with that many images is accepted
   by the provider; a payload limit would surface there, not here.
+
+  **Paste was repaired on 2026-12-01** (0.6.11): a picture copied in a file manager arrives as a
+  `file://` URI that WebKit only inserts as text, so `clipboardData.files` was empty and the paste
+  looked like it had done nothing. The field now lifts the URI out, reads the file through
+  `attachment_read` (images only) and attaches it; anything refused says why. A clipboard *bitmap*
+  pasted fine before and still does (measured with `wl-copy --type image/png`, 10.8 MB) — the
+  report of a failing screenshot paste could not be reproduced here, so a real Ctrl+V from
+  Spectacle is still unverified.
 
 ## Done in 0.6.3 (published 2026-11-13)
 

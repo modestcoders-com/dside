@@ -279,6 +279,7 @@ export const zhHans: Messages = {
     compact: "立即压缩上下文",
     compacted: "已将 {count} 条消息合并为摘要",
     compactNothing: "无需压缩——对话还足够短",
+    attachFailed: "附件未添加：{reason}",
     contextUnknown: "尚未发起请求。",
     tokens: "{used} 词元",
     disclaimer: "AI 伴侣也会犯错！",

@@ -281,6 +281,7 @@ export const ru: Messages = {
     compact: "Сжать контекст сейчас",
     compacted: "{count} сообщений свёрнуты в резюме",
     compactNothing: "Сжимать нечего — разговор ещё короткий",
+    attachFailed: "Вложение не добавлено: {reason}",
     contextUnknown: "Запросов ещё не было.",
     tokens: "{used} токенов",
     disclaimer: "ИИ-собеседники тоже иногда ошибаются!",

@@ -1,6 +1,6 @@
 [package]
 name = "DSIDE"
-version = "0.6.10"
+version = "0.6.11"
 license = "MIT"
 description = "An Agentic DeepSeek IDE"
 authors = ["Ziggy, Modest"]
@@ -51,6 +51,10 @@ keyring = { version = "3", features = [
 [target.'cfg(target_os = "linux")'.dependencies]
 libc = "0.2"
 zbus = "4"
+# Only for the debug test bridge: it asks the webview for a real paste, the one action a
+# scripted UI test cannot fake — a synthetic `ClipboardEvent` says nothing about what the
+# clipboard really hands over. Already in the tree through wry, so this costs no space.
+webkit2gtk = { version = "2", default-features = false }
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration

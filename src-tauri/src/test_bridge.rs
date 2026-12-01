@@ -114,6 +114,37 @@ async fn handle(app: AppHandle, mut stream: TcpStream) {
             app.exit(0);
             (200, "application/json", "{\"ok\":true}".to_string())
         }
+        // A real paste, run by the webview itself. This is the only way a test can see what the
+        // clipboard actually hands over: a script-built `ClipboardEvent` always looks perfect,
+        // which is exactly how a paste that never worked in practice got called working.
+        // The focused element receives it, so the test focuses the field first.
+        ("POST", "/paste") => match app.get_webview_window("main") {
+            Some(window) => {
+                let reply = std::sync::Arc::new(std::sync::Mutex::new(None::<String>));
+                let slot = reply.clone();
+                #[cfg(target_os = "linux")]
+                let sent = window
+                    .with_webview(move |webview| {
+                        use webkit2gtk::WebViewExt;
+                        webview.inner().execute_editing_command("Paste");
+                        if let Ok(mut guard) = slot.lock() {
+                            *guard = Some("{\"ok\":true}".to_string());
+                        }
+                    })
+                    .is_ok();
+                #[cfg(not(target_os = "linux"))]
+                let sent = {
+                    let _ = &slot;
+                    false
+                };
+                if !sent {
+                    (501, "text/plain; charset=utf-8", "paste unsupported".to_string())
+                } else {
+                    (200, "application/json", "{\"ok\":true}".to_string())
+                }
+            }
+            None => (503, "text/plain; charset=utf-8", "no main window".to_string()),
+        },
         ("POST", "/close") => match app.get_webview_window("main") {
             Some(window) => match window.close() {
                 Ok(()) => (200, "application/json", "{\"ok\":true}".to_string()),

@@ -79,6 +79,13 @@ node scripts/ui-test.mjs eval 'report({ active: document.activeElement?.tagName 
 node scripts/ui-test.mjs shot /tmp/dside-ui.png
 ```
 
+`POST /paste` makes the webview perform a **real paste** (`execute_editing_command("Paste")`, so
+the focused field receives it). This is the only way to test what the clipboard actually delivers:
+a script-built `ClipboardEvent` looks perfect even when the real thing hands over nothing — which
+is how "paste works" was claimed once without being true. Put something on the clipboard first
+(`wl-copy --type image/png < shot.png` or `printf 'file:///tmp/x.png\r\n' | wl-copy --type
+text/uri-list`), focus the field, then `curl -X POST 127.0.0.1:9333/paste`.
+
 `POST /eval` runs JavaScript in the main window; the wrapper provides `report(data)`, which
 stores a JSON payload with a sequence number through the `test_bridge_report` command.
 `GET /report` returns it, `GET /health` is a liveness check. `scripts/ui-test.mjs` is the

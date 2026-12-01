@@ -6600,3 +6600,47 @@ Zwei Konsequenzen, beide in `TODO.md` notiert und **nicht** gebaut:
   die falsche Auskunft ist.
 - **Ein lokaler Build mit Release-Zeiger wird heruntergeladen.** Wer mit `LDAI_UPDATE_INFORMATION`
   auf `latest` baut, darf den AppImage nicht in einen Updater legen, der nur Bytes abgleicht.
+
+## 150. „Copy/Paste bekomme ich nicht hin" — gemessen, und der Datei-Fall ist repariert (2026-12-01)
+
+Sein Befund: *„sowohl mit einem screenshot in der Zwischenablage, wie auch mit einer Bilddatei von
+der Festplatte, copy/paste bekomme ich nicht hin."* Das widersprach meiner Notiz von gestern
+(„Einfügen aus der Zwischenablage funktioniert") — also nachgemessen statt verteidigt.
+
+**Ein echtes Passwort im Test:** Ein selbst gebautes `ClipboardEvent` sieht immer perfekt aus; es
+sagt nichts darüber, was die Zwischenablage wirklich hergibt. Genau so war die Behauptung von
+gestern entstanden. Also bekam die Debug-Bridge eine Route `POST /paste`, die
+`execute_editing_command("Paste")` im Webview aufruft — ein echter Einfügevorgang aus GTK, mit allen
+Tabs und MIME-Typen, wie ihn auch `Strg+V` auslöst.
+
+Drei Fälle, je mit einem Mitschnitt des `paste`-Ereignisses:
+
+1. **Bitmap in der Zwischenablage** (`wl-copy --type image/png`, auch 10,8 MB wie ein Vollbild):
+   `types: ["Files"]`, `files: [{name:"image.png", size:10822519}]` → sauber angehängt. Das
+   funktioniert also, und zwar auch in Bildschirmgröße.
+2. **Datei im Dateimanager kopiert** (`text/uri-list`, was Dolphin und Nautilus auf die
+   Zwischenablage legen): `types: ["text/uri-list"]`, `files: []`, `items: [{kind:"string"}]`, und
+   `getData("text/uri-list")` liefert **leer** — der URI landet nur als Text im Feld. Der Handler
+   brach vorher bei `files.length === 0` ab: **nichts passierte, ohne jede Meldung.** Das ist der
+   reproduzierte Fehler.
+3. **Qt-Weg** (Spectacle setzt das Bild über `QClipboard::setImage`): Hier ließ sich auf dieser
+   Maschine kein Besitzer der Zwischenablage etablieren (Wayland gibt die Auswahl nur einem Client
+   mit Fokus), also **nicht reproduziert**. Ob sein Screenshot-Weg an der Webview-Mapping-Grenze
+   scheitert oder an etwas anderem, bleibt offen.
+
+**Reparatur, klein gehalten:** Der Handler nimmt jetzt erst `files`, dann die `file`-Items (andere
+Webviews füllen nur die). Hat er beides nicht und steht `text/uri-list` in den Typen, lässt er den
+Standard-Paste laufen, liest den eingefügten Abschnitt aus dem Feld, entfernt ihn wieder und
+schickt jeden `file://`-Pfad an den neuen Befehl `attachment_read` — Bilder werden gelesen, alles
+andere mit Begründung abgelehnt. Fehlschläge stehen jetzt als Zeile unter dem Feld („Anhang nicht
+übernommen: notes.txt is not an image") und verschwinden nach acht Sekunden; vorher schluckte ein
+leeres `catch` den Grund. Test `a_pasted_path_yields_bytes_only_for_an_image` deckt Lesen,
+Ablehnen und fehlende Datei ab.
+
+Nachgemessen im Debug-Build mit echter `POST /paste`: URI auf ein PNG → hängt an, Feld ist wieder
+leer; Bitmap → hängt an; URI auf eine `.txt` → Feld leer, Meldung erscheint und geht nach acht
+Sekunden; normaler Text → wird eingefügt, kein Anhang.
+
+Was das **nicht** beweist: ein echtes `Strg+V` auf seinem Rechner mit einem Spectacle-Screenshot.
+Die Bridge-Route ruft denselben GTK-Befehl auf, den auch die Tastenkombination auslöst — aber seine
+Zwischenablage konnte ich nicht nachbilden, und geraten wird hier nicht.

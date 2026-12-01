@@ -129,6 +129,7 @@ onBeforeUnmount(() => {
   // A reload or a shutdown must not eat the last 300 ms of typing.
   saveDraftNow();
   if (focusFallback !== undefined) window.clearTimeout(focusFallback);
+  if (noteTimer !== undefined) window.clearTimeout(noteTimer);
   removeFocusListener?.();
   removeFocusListener = null;
   removeShownListener?.();
@@ -196,6 +197,27 @@ function makePreview(source: string): Promise<string> {
   return resizeImage(source, 480, 0.72);
 }
 
+/**
+ * One picture on its way into the message. Both paste routes end here: the webview's own file
+ * objects, and a file copied in a file manager, which arrives as a path the field has to lift
+ * out of its own text.
+ */
+async function attachImage(name: string, mime: string, dataUrl: string): Promise<void> {
+  if (!dataUrl.includes(",")) return;
+  const preview = await makePreview(dataUrl);
+  try {
+    const path = await invoke<string>("attachment_save", {
+      name: name || "image",
+      mime,
+      dataBase64: dataUrl.slice(dataUrl.indexOf(",") + 1),
+    });
+    attachments.value.push({ path, name: name || "image", mime, preview });
+  } catch (error) {
+    // Silent before, which made a failed paste look like a paste that never happened.
+    flashNote(t("composer.attachFailed", { reason: String(error) }));
+  }
+}
+
 async function addImages(files: File[]): Promise<void> {
   for (const file of files) {
     if (!file.type.startsWith("image/")) continue;
@@ -204,31 +226,83 @@ async function addImages(files: File[]): Promise<void> {
       reader.onload = () => resolve(String(reader.result ?? ""));
       reader.readAsDataURL(file);
     });
-    if (!dataUrl.includes(",")) continue;
-    const preview = await makePreview(dataUrl);
+    await attachImage(file.name, file.type, dataUrl);
+  }
+}
+
+/**
+ * A picture copied in a file manager is a URI, not a file.
+ *
+ * WebKit hands that paste over as text — `files` is empty, and `getData("text/uri-list")` comes
+ * back empty too, even though the URI is inserted into the field. So the field is read after the
+ * default paste, the inserted stretch is taken back out, and its paths are attached. Only images
+ * are accepted; anything else stays as text, which is what someone pasting a path expects.
+ */
+async function liftPastedPaths(valueBefore: string, start: number): Promise<void> {
+  const field = box.value;
+  if (!field) return;
+  const valueAfter = text.value;
+  if (valueAfter.length <= valueBefore.length) return;
+  const end = field.selectionStart ?? valueAfter.length;
+  const inserted = valueAfter.slice(start, end);
+  const candidates = inserted
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith("file://") || /^\/[^\s]+$/.test(line))
+    .map((line) => {
+      try {
+        return line.startsWith("file://") ? decodeURIComponent(new URL(line).pathname) : line;
+      } catch {
+        return "";
+      }
+    })
+    .filter(Boolean);
+  if (candidates.length === 0) return;
+
+  // Take the URIs out of the field first; a failed read must not leave a path in the text.
+  text.value = valueBefore.slice(0, start) + valueAfter.slice(end);
+  await nextTick();
+  field.setSelectionRange(start, start);
+  autoGrow();
+
+  for (const path of candidates) {
     try {
-      const path = await invoke<string>("attachment_save", {
-        name: file.name || "image",
-        mime: file.type,
-        dataBase64: dataUrl.slice(dataUrl.indexOf(",") + 1),
-      });
-      attachments.value.push({
-        path,
-        name: file.name || "image",
-        mime: file.type,
-        preview,
-      });
-    } catch {
-      // A file that could not be stored is not worth breaking the message over.
+      const file = await invoke<{ name: string; mime: string; dataBase64: string }>(
+        "attachment_read",
+        { path },
+      );
+      await attachImage(file.name, file.mime, `data:${file.mime};base64,${file.dataBase64}`);
+    } catch (error) {
+      // The reason is worth showing: "not an image" and "no such file" ask for different fixes.
+      flashNote(t("composer.attachFailed", { reason: String(error) }));
     }
   }
 }
 
 function onPaste(event: ClipboardEvent): void {
-  const files = Array.from(event.clipboardData?.files ?? []);
-  if (files.length === 0) return;
-  event.preventDefault();
-  void addImages(files);
+  const data = event.clipboardData;
+  if (!data) return;
+  const files = Array.from(data.files);
+  if (files.length > 0) {
+    event.preventDefault();
+    void addImages(files);
+    return;
+  }
+  // Not every webview fills `files`, but all of them offer the same thing as an item.
+  const fromItems = Array.from(data.items)
+    .filter((item) => item.kind === "file")
+    .map((item) => item.getAsFile())
+    .filter((file): file is File => file !== null);
+  if (fromItems.length > 0) {
+    event.preventDefault();
+    void addImages(fromItems);
+    return;
+  }
+  if (!Array.from(data.types).includes("text/uri-list")) return;
+  const start = box.value?.selectionStart ?? text.value.length;
+  const valueBefore = text.value;
+  // The default paste has to run first — the URI only exists in the field, not in the event.
+  window.setTimeout(() => void liftPastedPaths(valueBefore, start), 0);
 }
 
 function onFiles(event: Event): void {
@@ -240,19 +314,34 @@ function onFiles(event: Event): void {
 /** A short-lived line under the field: what compression just did, or that there was nothing. */
 const note = ref<string | null>(null);
 
+/**
+ * A line under the field that says something once and then goes away. One timer for all of
+ * them: two notes racing each other's clear would flicker, and a note about a failed paste that
+ * stays forever is a permanent error message for a one-time event.
+ */
+let noteTimer: number | undefined;
+
+function flashNote(value: string): void {
+  note.value = value;
+  if (noteTimer !== undefined) window.clearTimeout(noteTimer);
+  noteTimer = window.setTimeout(() => {
+    note.value = null;
+    noteTimer = undefined;
+  }, 8000);
+}
+
 function onCompacted(folded: number | null, error: string | null): void {
   // A failed compression is not an empty one. Saying "nothing to compress" in that case hid the
   // reason behind a sentence that sounds like an answer.
-  note.value = error
-    ? `${t("composer.compactFailed")} ${error}`
-    : folded
-      ? t("composer.compacted", { count: folded })
-      : t("composer.compactNothing");
+  flashNote(
+    error
+      ? `${t("composer.compactFailed")} ${error}`
+      : folded
+        ? t("composer.compacted", { count: folded })
+        : t("composer.compactNothing"),
+  );
   // The summary that just replaced the older turns is the "where we were" card.
   void loadHistory(activeSessionId.value);
-  window.setTimeout(() => {
-    note.value = null;
-  }, 6000);
 }
 
 function removeAttachment(index: number): void {

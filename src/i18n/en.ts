@@ -281,6 +281,7 @@ export const en: Messages = {
     compact: "Compress the context now",
     compacted: "{count} messages folded into a summary",
     compactNothing: "Nothing to compress — the conversation is short enough",
+    attachFailed: "Attachment not taken: {reason}",
     contextUnknown: "No request has run yet.",
     tokens: "{used} tokens",
     disclaimer: "AI companions can make mistakes too!",

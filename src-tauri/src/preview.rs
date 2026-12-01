@@ -296,7 +296,7 @@ fn hex_value(byte: u8) -> Option<u8> {
     }
 }
 
-fn mime_for(path: &Path) -> &'static str {
+pub(crate) fn mime_for(path: &Path) -> &'static str {
     match path
         .extension()
         .and_then(|extension| extension.to_str())

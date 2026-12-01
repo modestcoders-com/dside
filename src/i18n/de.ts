@@ -281,6 +281,7 @@ export const de = {
     compact: "Kontext jetzt verdichten",
     compacted: "{count} Nachrichten zu einer Zusammenfassung verdichtet",
     compactNothing: "Nichts zu verdichten — der Verlauf ist kurz genug",
+    attachFailed: "Anhang nicht übernommen: {reason}",
     contextUnknown: "Noch keine Anfrage gelaufen.",
     tokens: "{used} Token",
     disclaimer: "Auch KI-Begleiter können mal einen Fehler machen!",

@@ -282,6 +282,7 @@ export const es: Messages = {
     compact: "Comprimir el contexto ahora",
     compacted: "{count} mensajes resumidos",
     compactNothing: "Nada que comprimir: la conversación es corta",
+    attachFailed: "No se pudo añadir el adjunto: {reason}",
     contextUnknown: "Todavía no se ha ejecutado ninguna consulta.",
     tokens: "{used} tokens",
     disclaimer: "¡Los compañeros de IA también pueden cometer errores!",

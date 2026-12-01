@@ -280,6 +280,7 @@ export const fr: Messages = {
     compact: "Compresser le contexte maintenant",
     compacted: "{count} messages résumés",
     compactNothing: "Rien à compresser — la conversation est assez courte",
+    attachFailed: "Pièce jointe non ajoutée : {reason}",
     contextUnknown: "Aucune requête pour l'instant.",
     tokens: "{used} jetons",
     disclaimer: "Les compagnons IA peuvent eux aussi faire des erreurs !",

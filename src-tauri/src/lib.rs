@@ -1013,6 +1013,50 @@ fn attachment_save(app: AppHandle, name: String, mime: String, data_base64: Stri
     Ok(file.to_string_lossy().to_string())
 }
 
+/// One picture taken out of the clipboard, in the shape the composer already handles.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct PastedImage {
+    name: String,
+    mime: String,
+    data_base64: String,
+}
+
+/// Reads the file behind a path that was pasted as text.
+///
+/// A picture copied in a file manager does not reach the field as a file object: the clipboard
+/// carries a `file://` URI, WebKit inserts it as text and hands the webview no `File` at all, so
+/// `clipboardData.files` stays empty and the composer looked as if the paste had failed. The
+/// field lifts the URI back out and asks here for the bytes.
+///
+/// Images only. The composer's job is pictures, and a paste should not quietly become a way to
+/// pull any file on disk into a conversation — the picker and `read` have their own rules.
+#[tauri::command]
+fn attachment_read(path: String) -> Result<PastedImage, String> {
+    let file = std::path::PathBuf::from(path.trim());
+    if !file.is_file() {
+        return Err(format!("no such file: {}", file.display()));
+    }
+    let mime = crate::preview::mime_for(&file).to_string();
+    if !mime.starts_with("image/") {
+        return Err(format!(
+            "{} is not an image ({mime})",
+            file.file_name()
+                .map(|name| name.to_string_lossy().to_string())
+                .unwrap_or_else(|| file.display().to_string())
+        ));
+    }
+    let bytes = std::fs::read(&file).map_err(|error| error.to_string())?;
+    Ok(PastedImage {
+        name: file
+            .file_name()
+            .map(|name| name.to_string_lossy().to_string())
+            .unwrap_or_else(|| "image".to_string()),
+        mime,
+        data_base64: base64_encode(&bytes),
+    })
+}
+
 fn base64_decode(value: &str) -> Option<Vec<u8>> {
     fn digit(character: u8) -> Option<u8> {
         match character {
@@ -1505,6 +1549,7 @@ pub fn run() {
             db::memory_restore,
             name_ideas,
             attachment_save,
+            attachment_read,
             db::memory_report,
             db::memory_prune,
             memory_check::memory_check_status,
@@ -1560,6 +1605,40 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A path pasted out of a file manager is a path the app never saw before, so this is where
+    /// the "images only" rule is enforced rather than assumed.
+    #[test]
+    fn a_pasted_path_yields_bytes_only_for_an_image() {
+        let directory = std::env::temp_dir().join(format!("ds-ide-paste-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&directory);
+        std::fs::create_dir_all(&directory).unwrap();
+
+        let picture = directory.join("shot.png");
+        // The smallest thing that is still a real PNG: signature plus an empty IDAT would be
+        // enough for a reader — here only the bytes have to survive the round trip.
+        let bytes = b"\x89PNG\r\n\x1a\n test-payload";
+        std::fs::write(&picture, bytes).unwrap();
+
+        let read = attachment_read(picture.to_string_lossy().to_string()).expect("png is an image");
+        assert_eq!(read.mime, "image/png");
+        assert_eq!(read.name, "shot.png");
+        assert_eq!(base64_decode(&read.data_base64).unwrap(), bytes);
+
+        let notes = directory.join("notes.txt");
+        std::fs::write(&notes, "just text").unwrap();
+        let refused = attachment_read(notes.to_string_lossy().to_string());
+        assert!(refused.is_err(), "a text file is not an attachment");
+        assert!(
+            refused.unwrap_err().contains("not an image"),
+            "the refusal says what the problem is"
+        );
+
+        let missing = attachment_read(directory.join("gone.png").to_string_lossy().to_string());
+        assert!(missing.is_err(), "a vanished file is refused, not read");
+
+        let _ = std::fs::remove_dir_all(&directory);
+    }
 
     /// The About page reads the manifests, so a broken parser would show an empty list and
     /// nobody would notice until someone opened it.
