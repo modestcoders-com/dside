@@ -102,6 +102,31 @@ Both were decisions before they were code; both were decided and built in this r
   0.6.9 → v0.6.8. Anyone building locally should not put that file in an updater, or should build
   without the update pointer. Worth a line in the packaging notes; not a code change.
 
+## Found in daily use (2026-12-05)
+
+- **An imported conversation rendered nothing, and `anchor` was not the cause.** The thread was in
+  the database with 8 233 messages and the app opened it (the timeline component received the
+  right session key) — but it projected **zero rows**. A hypothesis from a sibling instance said
+  the `anchor` field was missing and a backfill migration had skipped the session. Measured and
+  rejected: the renderer bundle contains **no** read of `message.anchor` (the 3 359 `.anchor` hits
+  are CodeMirror selection anchors), there is no anchor backfill migration in the backend, and
+  anchor coverage simply tracks "written by DeepVibe" vs "imported" — the older imported thread has
+  99 % only because the app wrote its anchors during later turns.
+
+  The real cause is one field: DeepVibe's tool part is
+  `state: {status, input, output, title, metadata, time: {start, end}}`; Kilo writes
+  `state: {status, input, output, title, startedAt, completedAt}`. With `startedAt`/`completedAt`
+  the projection yields **0 rows for the entire session** — not just for those parts. Proven by
+  bisection on a copy: 60 messages with no parts → 2 rows; with `text` only → 19; with `reasoning`
+  only → 54; with `tool` only → **0**; `tool` with `time` and lowercase names → 20 532 rows;
+  `tool` with capitalized names but `startedAt` → still 0. So `time` is the field that matters and
+  the tool-name casing is cosmetic.
+
+  Fixed in the live store (9 271 parts rewritten, backup
+  `session-db-vor-toolfix-…sqlite`), verified by rendering the repaired copy: 20 569 rows, the
+  oldest reachable (row 2 after scrolling up). `~/Downloads/deepvibe/import-kilo.py` writes
+  `time` now.
+
 ## Done in 0.6.5 (published 2026-11-15)
 
 - **One instance.** A second start raises the existing window instead of adding a copy; seven of

@@ -6644,3 +6644,46 @@ Sekunden; normaler Text → wird eingefügt, kein Anhang.
 Was das **nicht** beweist: ein echtes `Strg+V` auf seinem Rechner mit einem Spectacle-Screenshot.
 Die Bridge-Route ruft denselben GTK-Befehl auf, den auch die Tastenkombination auslöst — aber seine
 Zwischenablage konnte ich nicht nachbilden, und geraten wird hier nicht.
+
+## 151. Der importierte Verlauf war unsichtbar — eine Feldform, nicht `anchor` (2026-12-05)
+
+Der Hermes-Thread aus KiloCode öffnete sich, aber der Verlauf blieb leer. Ein Schwester-Instanz
+hatte einen Befund geliefert: `anchor` fehle in der Sitzung, eine Backfill-Migration habe sie
+übersprungen. Ich habe das nicht übernommen, sondern gemessen — mit einer zweiten DeepVibe-Instanz
+auf einer Kopie des Datenverzeichnisses (`HOME` umgebogen, eigenes `--user-data-dir`,
+`--remote-debugging-port`) und dem Chrome-DevTools-Protokoll. Damit konnte ich die Oberfläche
+abfragen, ohne seinen Bildschirm zu brauchen.
+
+**Die Hypothese war falsch.** Der Renderer liest `message.anchor` **nirgends** — die 3 359 Treffer
+auf `.anchor` in `app.asar` sind CodeMirror-Selektionsanker. Im Backend gibt es keine
+Anchor-Backfill-Migration; die Abdeckung spiegelt nur, wer die Nachricht geschrieben hat (die
+importierte Bruder-Sitzung hat 99 %, weil die App bei späteren Zügen ihre Anchors nachgetragen hat).
+Ein Backfill auf der Kopie änderte nichts: **0 Zeilen** vorher, **0** nachher.
+
+**Der wahre Grund ist eine Feldform.** Der Zustand eines Werkzeug-Teils hat in DeepVibe
+`time: {start, end}`; Kilo schreibt `startedAt` und `completedAt`. Mit dieser Abweichung liefert die
+v4-Projektion **für die ganze Sitzung null Zeilen**, nicht nur für die betroffenen Teile.
+
+Beweis durch Ausschluss, immer auf der Kopie, jeweils 60 Nachrichten:
+
+| Teile | Zeilen |
+|---|---|
+| keine | 2 |
+| nur `text` | 19 |
+| nur `reasoning` | 54 |
+| nur `tool` | **0** |
+| nur `tool`, `time` gesetzt, Namen klein | **20 532** |
+| nur `tool`, Namen groß, `startedAt` | **0** |
+
+Also entscheidet `time`, nicht die Schreibweise des Werkzeugnamens. (Dass die Sitzung überhaupt
+geöffnet war, zeigte die Komponente selbst: `sessionKey` war die richtige ID, `totalCount` 0.)
+
+**Repariert und geprüft:** In der echten Ablage 9 271 Werkzeug-Teile umgeschrieben
+(`state.time` statt `startedAt`/`completedAt`), Sicherung
+`session-db-vor-toolfix-20261205-2344.sqlite`. Danach die *reale* Datenbank als Kopie erneut
+gerendert: **20 569 Zeilen**, 60 im Fenster, und beim Hochscrollen ist Zeile 2 — der Anfang des
+importierten Gesprächs — erreichbar. `import-kilo.py` schreibt die Form jetzt von Anfang an richtig.
+
+Lehre: Ein plausibler Befund über ein fehlendes Feld ist noch kein Beweis. Der Unterschied war
+messbar, sobald ich die Oberfläche selbst fragen konnte — statt aus dem Code zu schließen, was sie
+tun müsste.
