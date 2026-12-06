@@ -1,7 +1,7 @@
 // Checks the timeline grouping: which calls collapse into one row, and what the row says.
 // Run with `node --experimental-strip-types`, the way `pnpm build` does.
 import assert from "node:assert/strict";
-import { callLine, entriesByMessage, groupTools, tallyTools } from "../src/lib/toolGroups.ts";
+import { callLine, entriesByMessage, groupTools, splitNarration, tallyTools } from "../src/lib/toolGroups.ts";
 
 const tool = (id, name, extra = {}) => ({
   kind: "tool",
@@ -92,6 +92,36 @@ const text = (value) => ({ kind: "text", text: value });
   assert.equal(user[0].part.text, "Wie ist der aktuelle Stand?");
   assert.deepEqual(map.get("u2"), [], "an empty message yields no entries, not undefined");
   assert.equal(map.get("a1").length, 2, "text plus one group");
+}
+
+// The rule the user asked for twice: a report comes when the work is done, not while it runs.
+// Commentary before the last tool call is folded; the closing text stays visible.
+{
+  const parts = [
+    { kind: "text", text: "Erst der Stand — ich prüfe den Baum." },
+    tool("t1", "bash"),
+    { kind: "text", text: "Der Kern steht, jetzt die Türen." },
+    tool("t2", "read"),
+    { kind: "text", text: "Punkt 32 ist fertig." },
+  ];
+  const split = splitNarration(groupTools(parts));
+  assert.equal(split[0].kind, "narration", "the commentary is folded first");
+  assert.equal(split[0].texts.length, 2);
+  assert.equal(split[split.length - 1].kind, "part");
+  assert.equal(split[split.length - 1].part.text, "Punkt 32 ist fertig.", "the answer stays visible");
+}
+
+// A turn without tools keeps its text where it is: there is no "before the work" to fold.
+{
+  const split = splitNarration(groupTools([{ kind: "text", text: "Nur eine Antwort." }]));
+  assert.equal(split.length, 1);
+  assert.equal(split[0].kind, "part");
+}
+
+// A user message is a text part with no tools: untouched.
+{
+  const map = entriesByMessage([{ id: "u", parts: [{ kind: "text", text: "Frage?" }] }]);
+  assert.equal(map.get("u")[0].part.text, "Frage?");
 }
 
 console.log("tool groups: ok");

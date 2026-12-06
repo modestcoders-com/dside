@@ -291,6 +291,7 @@ export const ru: Messages = {
     raw: "Хранится как markdown",
     notWired: "Не подключено: нет подключенного бэкенда модели.",
     reasoning: "Думание",
+    worklog: "Ход работы ({count} заметок)",
     characters: "символов",
     loadOlder: "Загрузить более старые сообщения",
     loadingOlder: "Загрузка…",

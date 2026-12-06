@@ -290,6 +290,7 @@ export const fr: Messages = {
     raw: "Stocké en markdown",
     notWired: "Non connecté : aucun backend de modèle connecté.",
     reasoning: "Réflexion",
+    worklog: "Journal de travail ({count} notes)",
     characters: "caractères",
     loadOlder: "Charger les messages précédents",
     loadingOlder: "Chargement…",

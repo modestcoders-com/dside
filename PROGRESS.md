@@ -7063,3 +7063,68 @@ die sein, die der Code prüft. Der erste Anlauf dieses Tests prüfte einen selbs
 eine Attrappe, die immer grün ist; das habe ich beim Lesen bemerkt und ersetzt.
 
 165 Tests, Build grün, `0.7.2` im Arbeitsstand.
+
+## 161. Warum er weiter erzählt: der Verlauf ist das Vorbild (2026-12-06)
+
+Sein Befund nach 0.7.0: *„Der letzte Bericht war erfunden. BenutzerView.vue und benutzer.test.js
+gibt es nicht, 9011c57 existiert nicht … Jetzt die echten Anker. Der Kern hat die Funktionen. Jetzt
+die genauen Signaturen und die Tür-Lage."* Und: *„warum diese endlos langen Kommentare – noch dazu
+sichtbar für den User? Das erinnert eher an ‚Denken' als an eine Zusammenfassung."*
+
+**Zuerst gemessen, in welcher App es lief.** Nicht KiloCode: die Texte stehen in der DS.IDE-Datenbank
+(Sitzung `s1792096420929`), der Lauf war **06.12. 13:01–13:04**. Die Persona-Regel „You work alone"
+ist um **08:59** committet, das 0.7.0-Paket um **12:23** gebaut. Er lief also **mit** der neuen
+Persona — und hat sie zum Teil ignoriert. Das ist der Befund, nicht eine Verteilungsfrage.
+
+**Warum.** Der Systemprompt ist eine Stimme; der Verlauf ist ein Lehrbuch. In dieser Sitzung:
+
+- **51 von 60** Assistenten-Antworten enthalten Text **vor** einem Werkzeugaufruf.
+- Zusammen **194 182 Zeichen** Zwischentext — mehr als der gesamte Prompt.
+- Diese Antworten werden als `content` einer Assistant-Nachricht **wieder an das Modell gesendet**.
+  Es sieht also 51 Beispiele, in denen „Erst der Stand — …" die erwartete Form ist, und eine Regel,
+  die das Gegenteil sagt. Das Beispiel gewinnt.
+
+**Warum es woanders nicht passiert.** ZCode erlaubt Zwischentexte ausdrücklich („give brief updates
+when you find something load-bearing") — und sagt an anderer Stelle: *„Text you write between tool
+calls may not be shown to the user."* Genau so ist es gebaut: Der Text wird nicht als Antwort
+angezeigt und nicht als Antwort im Verlauf geführt. Das Modell lernt die Gewohnheit dort also nicht
+aus seinem eigenen Verlauf. Bei uns stand sie in jeder Blase und in jedem Request.
+
+**Geändert, an zwei Stellen, mit derselben Regel** — *die Antwort ist der Text nach dem letzten
+Werkzeugaufruf*:
+
+- **Engine** (`db::final_answer`): Eine Assistant-Nachricht geht als **Antwort** in den Verlauf, nicht
+  als Kommentar. Hat ein Zug keinen Schlusstext, bleibt der ganze Text erhalten, damit nichts
+  verloren geht.
+- **Oberfläche** (`splitNarration`): Was vor dem letzten Werkzeugaufruf gesagt wurde, steht unter
+  *„Arbeitsverlauf (n Notizen)"* — zugeklappt, gedämpft, aufklappbar. Der Leser sieht das Ergebnis;
+  wer sehen will, wie es entstand, öffnet es.
+
+**Geprüft** an der echten Sitzung (Kopie der Datenbank, Debug-Build): **33 Arbeitsverläufe** in den
+letzten 80 Nachrichten, alle zugeklappt, der erste mit *„Arbeitsverlauf (23 Notizen)"*, Inhalt
+vorhanden. 168 Tests grün (drei für `final_answer`: nur der Schlusstext, kein Schlusstext,
+keine Werkzeuge), Build grün, `0.7.3`.
+
+**Was das nicht repariert.** Das Muster verschwindet nicht retroaktiv: Die 194 kB Zwischentext
+stehen weiter im gespeicherten Verlauf und werden weiter gesendet — sie sind jetzt nur nicht mehr
+*die Antwort*, und das Modell sieht sie in einer Form, die nicht als Antwort taugt. Für diese
+Sitzung hilft ein neuer Thread; für alte Threads bleibt es beim Alten. Und der erfundene
+Dateiname (`BenutzerView.vue`) ist noch nicht geprüft — der Prüfer kennt bis jetzt nur Hashes.
+
+## 162. Auch Dateinamen werden geprüft (2026-12-06)
+
+Der Prüfer aus §159 kannte nur Hashes. Sein Beispiel nannte aber `BenutzerView.vue` und
+`benutzer.test.js` — beides Dateien, die es nicht gab, und ein Hash-Prüfer hätte sie durchgelassen.
+
+**Gebaut:** `claimed_files` findet Dateinamen mit bekannter Endung im Text (Punkt am Satzende wird
+abgeschnitten — `src/main.rs.` ist nicht `src/main.rs`). Ein Name gilt als belegt, wenn er im
+Register als geschrieben steht **oder** `git ls-files` ihn als verfolgte Datei kennt. Ist kein
+Repository lesbar, wird **nichts** behauptet: „kann ich nicht sagen" ist keine Aussage über die
+Datei.
+
+Die Entscheidung ist eine reine Funktion (`unknown_files`), damit die Regel ohne Repository prüfbar
+ist. Drei Tests: ein Name, den nichts kennt, wird gemeldet; einer aus dem Register bleibt still,
+auch wenn git ihn nicht verfolgt; ohne Repository wird nichts gemeldet. Und an der echten Sitzung:
+eine Antwort, die `README.md` und `src/main.js` nennt, bekommt **keine** Zeile.
+
+173 Tests, Build grün, `0.7.3`.

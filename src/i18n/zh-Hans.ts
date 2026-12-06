@@ -289,6 +289,7 @@ export const zhHans: Messages = {
     raw: "以 Markdown 存储",
     notWired: "未连接: 未连接模型后端。",
     reasoning: "思考",
+    worklog: "工作记录（{count} 条）",
     characters: "字符",
     loadOlder: "加载更早的消息",
     loadingOlder: "正在加载…",

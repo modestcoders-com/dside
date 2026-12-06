@@ -529,6 +529,53 @@ pub struct TurnVersionRow {
     pub origin: String,
 }
 
+/// The part of an assistant turn that is the answer — the text after its last tool call.
+///
+/// Everything before that is commentary written while working ("now I check X", "I have the
+/// signatures"). Sending it back as history teaches the model that commentary is the expected
+/// form: measured in one session, 51 of 60 answers carried it, 194 kB in all, and the model kept
+/// producing it — the history was the strongest example in the request, stronger than any rule in
+/// the prompt. Chromium's own agent harness does not show that text to the user and does not keep
+/// it as the answer, which is the whole reason it does not happen there.
+///
+/// If a turn has no text after its last tool call, the whole content is kept: a turn with tools
+/// and no closing words still has to be readable in the history.
+pub(crate) fn final_answer(parts: Option<&str>, content: Option<&str>) -> Option<String> {
+    let Some(raw) = parts.filter(|value| !value.trim().is_empty()) else {
+        return content.map(str::to_string);
+    };
+    let Ok(serde_json::Value::Array(items)) = serde_json::from_str::<serde_json::Value>(raw) else {
+        return content.map(str::to_string);
+    };
+    let Some(last_tool) = items
+        .iter()
+        .rposition(|item| item.get("kind").and_then(serde_json::Value::as_str) == Some("tool"))
+    else {
+        return content.map(str::to_string);
+    };
+    let mut tail = String::new();
+    for item in &items[last_tool + 1..] {
+        if item.get("kind").and_then(serde_json::Value::as_str) != Some("text") {
+            continue;
+        }
+        let text = item
+            .get("text")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or("");
+        if text.trim().is_empty() {
+            continue;
+        }
+        if !tail.is_empty() {
+            tail.push_str("\n\n");
+        }
+        tail.push_str(text.trim());
+    }
+    if tail.trim().is_empty() {
+        return content.map(str::to_string);
+    }
+    Some(tail)
+}
+
 impl Db {
     pub fn open(path: &Path) -> Result<Self, String> {
         if let Some(parent) = path.parent() {
@@ -1008,7 +1055,7 @@ impl Db {
         Ok(history)
     }
 
-    pub fn load_llm_messages(
+pub fn load_llm_messages(
         &self,
         session_id: &str,
     ) -> Result<Vec<crate::engine::types::ChatMessage>, String> {
@@ -1082,6 +1129,13 @@ impl Db {
             } else {
                 pending_calls.clear();
             }
+            // An assistant turn goes to the model as its answer, not as its running commentary:
+            // see `final_answer` for why that matters more than any sentence in the prompt.
+            let content = if role == "assistant" {
+                final_answer(parts.as_deref(), content.as_deref())
+            } else {
+                content
+            };
             messages.push(crate::engine::types::ChatMessage {
                 role,
                 content,
@@ -2788,6 +2842,49 @@ mod tests {
 
     /// The report that started this: after a compression a model wrote hashes and test counts it
     /// had no evidence for. The count is what lets the engine say so in the prompt.
+    /// The history is what teaches the shape: measured, 51 of 60 answers in one session carried
+    /// running commentary, and sending it back kept the model producing it.
+    #[test]
+    fn only_the_answer_goes_into_the_history_not_the_commentary() {
+        let parts = serde_json::json!([
+            { "kind": "text", "text": "Erst der Stand — ich prüfe den Baum." },
+            { "kind": "tool", "tool": { "id": "c1", "name": "bash" } },
+            { "kind": "text", "text": "Der Kern steht, jetzt die Türen." },
+            { "kind": "tool", "tool": { "id": "c2", "name": "read" } },
+            { "kind": "text", "text": "Punkt 32 ist fertig; die Tests sind grün." }
+        ])
+        .to_string();
+        let answer = final_answer(Some(&parts), Some("alles zusammen")).unwrap();
+        assert_eq!(
+            answer, "Punkt 32 ist fertig; die Tests sind grün.",
+            "only the closing text is the answer"
+        );
+    }
+
+    #[test]
+    fn a_turn_without_closing_words_keeps_its_text() {
+        let parts = serde_json::json!([
+            { "kind": "text", "text": "Ich lese zuerst." },
+            { "kind": "tool", "tool": { "id": "c1", "name": "read" } }
+        ])
+        .to_string();
+        assert_eq!(
+            final_answer(Some(&parts), Some("Ich lese zuerst.")).as_deref(),
+            Some("Ich lese zuerst."),
+            "a turn with no answer text stays readable"
+        );
+    }
+
+    #[test]
+    fn a_turn_without_tools_is_unchanged() {
+        let parts = serde_json::json!([{ "kind": "text", "text": "Nur eine Antwort." }]).to_string();
+        assert_eq!(
+            final_answer(Some(&parts), Some("Nur eine Antwort.")).as_deref(),
+            Some("Nur eine Antwort.")
+        );
+        assert_eq!(final_answer(None, Some("ohne parts")).as_deref(), Some("ohne parts"));
+    }
+
     #[test]
     fn facts_survive_a_compression_and_a_retry_removes_its_own() {
         use crate::engine::evidence::{Fact, Kind, Row};

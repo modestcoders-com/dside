@@ -291,6 +291,7 @@ export const en: Messages = {
     raw: "Stored as markdown",
     notWired: "Not wired up yet: no model backend is connected.",
     reasoning: "Reasoning",
+    worklog: "Work log ({count} notes)",
     characters: "characters",
     loadOlder: "Load older messages",
     loadingOlder: "Loading older…",

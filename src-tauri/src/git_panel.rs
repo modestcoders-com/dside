@@ -85,6 +85,28 @@ async fn run_git(workspace: &str, args: &[&str]) -> Result<Vec<u8>, String> {
     Ok(output.stdout)
 }
 
+/// The file names this repository tracks, lowercased. One `git ls-files` per call — a name the
+/// answer mentions must be somewhere in this set to be believable.
+///
+/// `None` means "could not tell" (no git, no repository, a timeout), and the caller must not treat
+/// that as "the file does not exist".
+pub(crate) async fn tracked_names(workspace: &str) -> Option<std::collections::HashSet<String>> {
+    let output = run_git_output(workspace, &["ls-files", "-z"]).await.ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let text = String::from_utf8_lossy(&output.stdout);
+    let mut names = std::collections::HashSet::new();
+    for path in text.split('\0') {
+        if let Some(name) = path.rsplit('/').next() {
+            if !name.is_empty() {
+                names.insert(name.to_ascii_lowercase());
+            }
+        }
+    }
+    Some(names)
+}
+
 /// Whether a commit object with that hash exists in this repository.
 ///
 /// Used by the claim check at the end of a turn: an answer that names a hash the engine never saw

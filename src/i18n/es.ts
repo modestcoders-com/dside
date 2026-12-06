@@ -292,6 +292,7 @@ export const es: Messages = {
     raw: "Guardado como markdown",
     notWired: "No conectado aún: no hay backend de modelo conectado.",
     reasoning: "Razonando",
+    worklog: "Registro de trabajo ({count} notas)",
     characters: "caracteres",
     loadOlder: "Cargar mensajes anteriores",
     loadingOlder: "Cargando anteriores…",

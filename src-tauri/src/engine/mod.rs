@@ -509,6 +509,47 @@ fn digest_line(name: &str, arguments: &str, output: &str, is_error: bool) -> Str
 /// the answer against it, deterministically, at the end of the turn. It does not call a model and
 /// it does not change the answer — it says which numbers the reader should not trust, which is
 /// the honest thing when the alternative is a sentence that sounds measured and is invented.
+async fn unverified_claims(
+    app: &AppHandle,
+    session_id: &str,
+    workspace: &str,
+    answer: &str,
+) -> Vec<String> {
+    let mut unverified = unverified_hashes(app, session_id, workspace, answer).await;
+    unverified.extend(unverified_files(app, session_id, workspace, answer).await);
+    unverified
+}
+
+/// File names the answer mentions that are neither tracked nor in the ledger.
+///
+/// The report this exists for named `BenutzerView.vue` and `benutzer.test.js`; neither existed, and
+/// a hash check alone would have let both through. A name that is in the repository is fine, a name
+/// the engine recorded as written is fine, everything else is reported the same way a hash is.
+async fn unverified_files(
+    app: &AppHandle,
+    session_id: &str,
+    workspace: &str,
+    answer: &str,
+) -> Vec<String> {
+    let claimed = evidence::claimed_files(answer);
+    if claimed.is_empty() {
+        return Vec::new();
+    }
+    let mut known: Vec<String> = Vec::new();
+    if let Some(db) = app.try_state::<Db>() {
+        if let Ok(facts) = db.session_facts(session_id) {
+            known.extend(
+                facts
+                    .iter()
+                    .filter(|row| row.kind == evidence::Kind::File)
+                    .map(|row| row.key.to_ascii_lowercase()),
+            );
+        }
+    }
+    let tracked = crate::git_panel::tracked_names(workspace).await;
+    evidence::unknown_files(&claimed, &known, tracked.as_ref())
+}
+
 async fn unverified_hashes(
     app: &AppHandle,
     session_id: &str,
@@ -3157,7 +3198,7 @@ async fn run_turn(
             // The answer is finished; before it is handed over, hold its hashes against what was
             // actually seen. A note, not a correction: the model's words stand, and the reader
             // learns which of them are not backed by anything.
-            let unverified = unverified_hashes(app, session_id, &config.workspace, &said).await;
+            let unverified = unverified_claims(app, session_id, &config.workspace, &said).await;
             if !unverified.is_empty() {
                 crate::log_line!(
                     "engine: {session_id} names {} unverified hash(es)",

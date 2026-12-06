@@ -291,6 +291,7 @@ export const de = {
     raw: "Als Markdown gespeichert",
     notWired: "Noch nicht angebunden: Es ist kein Modell-Backend verbunden.",
     reasoning: "Denken",
+    worklog: "Arbeitsverlauf ({count} Notizen)",
     characters: "Zeichen",
     loadOlder: "Ältere Nachrichten laden",
     loadingOlder: "Lädt ältere…",

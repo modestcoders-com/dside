@@ -51,6 +51,49 @@ export function groupTools(parts: MessagePart[]): ToolEntry[] {
   return out;
 }
 
+/** Text written before the last tool call of a turn — the work, not the answer. */
+export interface Narration {
+  kind: "narration";
+  key: string;
+  texts: string[];
+}
+
+export type Entry = ToolEntry | Narration;
+
+/**
+ * Splits a turn into what the reader wants first and what is the way there.
+ *
+ * The answer is the text after the last tool call. Everything before it is commentary written
+ * while working, and the reader does not need it to use the result — the user said it plainly:
+ * "Rückmeldung erst, wenn die Aufgabe gelöst ist, oder wenn danach gefragt wird." It is kept,
+ * collapsed, because it is sometimes the only trace of a decision.
+ *
+ * The same rule governs what the engine sends back as history (`db::final_answer`): a turn that
+ * keeps showing them and keeps sending them is a turn that teaches the model to produce them.
+ */
+export function splitNarration(entries: ToolEntry[]): Entry[] {
+  const lastTool = entries.reduce(
+    (last, entry, index) =>
+      entry.kind === "tools" || (entry.kind === "part" && entry.part.kind === "tool")
+        ? index
+        : last,
+    -1,
+  );
+  if (lastTool < 0) return entries;
+
+  const texts: string[] = [];
+  const kept: Entry[] = [];
+  entries.forEach((entry, index) => {
+    if (index < lastTool && entry.kind === "part" && entry.part.kind === "text") {
+      texts.push(entry.part.text);
+      return;
+    }
+    kept.push(entry);
+  });
+  if (texts.length === 0) return entries;
+  return [{ kind: "narration", key: `narration:${kept[0]?.key ?? "0"}`, texts }, ...kept];
+}
+
 export interface GroupTally {
   done: number;
   failed: number;
@@ -69,9 +112,9 @@ export interface GroupTally {
  */
 export function entriesByMessage<
   T extends { id: string; parts?: MessagePart[] },
->(messages: T[]): Map<string, ToolEntry[]> {
-  const map = new Map<string, ToolEntry[]>();
-  for (const message of messages) map.set(message.id, groupTools(message.parts ?? []));
+>(messages: T[]): Map<string, Entry[]> {
+  const map = new Map<string, Entry[]>();
+  for (const message of messages) map.set(message.id, splitNarration(groupTools(message.parts ?? [])));
   return map;
 }
 

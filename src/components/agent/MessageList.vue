@@ -8,7 +8,7 @@ import { activeSessionId } from "../../stores/sessions";
 import { openFileHistory } from "../../stores/workArea";
 import { resolveWorkspacePath } from "../../composables/useFollow";
 import { resumesBySession, retryTurn } from "../../composables/useEngine";
-import { callLine, entriesByMessage, tallyTools, type ToolEntry } from "../../lib/toolGroups";
+import { callLine, entriesByMessage, tallyTools, type Entry } from "../../lib/toolGroups";
 import type { ChatMessage, ToolActivity } from "../../types";
 
 const props = defineProps<{
@@ -47,7 +47,7 @@ function toggle(id: string): void {
  */
 const entriesCache = computed(() => entriesByMessage(props.messages));
 
-function entriesFor(message: ChatMessage): ToolEntry[] {
+function entriesFor(message: ChatMessage): Entry[] {
   return entriesCache.value.get(message.id) ?? [];
 }
 
@@ -319,6 +319,18 @@ onBeforeUnmount(() => {
               </div>
             </template>
           </template>
+
+          <!-- What was said while working, before the answer: kept, collapsed. The user reads the
+               result first and opens this only when he wants to see how it was reached. -->
+          <details v-else-if="entry.kind === 'narration'" class="narration">
+            <summary>
+              <Icon name="chevron-right" :size="11" />
+              <span>{{ t("message.worklog", { count: entry.texts.length }) }}</span>
+            </summary>
+            <div class="narration-body">
+              <p v-for="(text, index) in entry.texts" :key="index">{{ text }}</p>
+            </div>
+          </details>
 
           <!-- Several calls of one tool in a row: one row, the calls inside it. -->
           <template v-else>
@@ -793,6 +805,48 @@ onBeforeUnmount(() => {
 
 .tool-time {
   opacity: 0.6;
+}
+
+/* The working commentary, folded away: present for the reader who wants it, invisible for the
+   one who only wants the result. Muted, small, one line when closed. */
+.narration {
+  margin: 10px 0 0;
+  border-left: 2px solid var(--border);
+  padding-left: 9px;
+}
+
+.narration > summary {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  user-select: none;
+  list-style: none;
+}
+
+.narration > summary::-webkit-details-marker {
+  display: none;
+}
+
+.narration[open] > summary .icon {
+  transform: rotate(90deg);
+}
+
+.narration > summary .icon {
+  transition: transform 120ms ease;
+}
+
+.narration-body {
+  margin-top: 6px;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  line-height: 1.55;
+}
+
+.narration-body p {
+  margin: 0 0 6px;
 }
 
 /* A claim the app could not back. Muted and small: it belongs to the answer, not to the turn's

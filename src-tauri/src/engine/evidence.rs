@@ -317,6 +317,71 @@ pub fn claimed_hashes(text: &str) -> Vec<String> {
     found
 }
 
+/// File names an answer mentions: a word with a known source suffix.
+///
+/// Only names, not paths — a path is checked against the workspace directly, a bare name against
+/// the tracked files. Both are things a reader takes as "this exists", and both are easy to invent
+/// (the report this was built for named `BenutzerView.vue` and `benutzer.test.js`, neither of which
+/// existed).
+pub fn claimed_files(text: &str) -> Vec<String> {
+    const SUFFIXES: [&str; 14] = [
+        ".vue", ".js", ".mjs", ".ts", ".tsx", ".jsx", ".rs", ".py", ".sql", ".json", ".md", ".css",
+        ".html", ".toml",
+    ];
+    let mut found: Vec<String> = Vec::new();
+    for token in text.split(|character: char| {
+        !(character.is_ascii_alphanumeric() || character == '_' || character == '-' || character == '.' || character == '/')
+    }) {
+        // A sentence ends in a period, and a file name at the end of a sentence would otherwise
+        // never match: `src/main.rs.` is not `src/main.rs`. Trailing punctuation is not part of
+        // the name.
+        let token = token.trim_end_matches('.');
+        let lowered = token.to_ascii_lowercase();
+        if !SUFFIXES.iter().any(|suffix| lowered.ends_with(suffix)) {
+            continue;
+        }
+        // `x.y.vue` is fine; a token that is only a suffix (`.vue`) is not a name.
+        let stem = token.rsplit('/').next().unwrap_or(token);
+        if stem.starts_with('.') || stem.len() < 5 {
+            continue;
+        }
+        if !found.iter().any(|entry| entry.eq_ignore_ascii_case(token)) {
+            found.push(token.to_string());
+        }
+    }
+    found
+}
+
+/// Which of the named files nothing accounts for.
+///
+/// Pure, so the rule can be tested without a repository: a name is fine when the ledger saw it
+/// written or when the repository tracks that base name; `tracked = None` means the repository
+/// could not be read, and then nothing is claimed about it.
+pub fn unknown_files(
+    claimed: &[String],
+    ledger: &[String],
+    tracked: Option<&std::collections::HashSet<String>>,
+) -> Vec<String> {
+    let mut unknown = Vec::new();
+    for name in claimed.iter().take(CLAIM_LIMIT) {
+        let lowered = name.to_ascii_lowercase();
+        let base = lowered.rsplit('/').next().unwrap_or(&lowered).to_string();
+        let in_ledger = ledger.iter().any(|entry| {
+            let entry = entry.to_ascii_lowercase();
+            entry == lowered || entry.rsplit('/').next() == Some(base.as_str())
+        });
+        if in_ledger {
+            continue;
+        }
+        match tracked {
+            Some(names) if names.contains(&base) => {}
+            None => {}
+            Some(_) => unknown.push(name.clone()),
+        }
+    }
+    unknown
+}
+
 /// The most hashes worth checking in one answer. Beyond that the answer is not a report, it is a
 /// list, and eight is already more than a reader can follow.
 pub const CLAIM_LIMIT: usize = 8;
@@ -456,6 +521,49 @@ mod tests {
     fn the_report_stays_short() {
         let candidates: Vec<String> = (0..20).map(|index| format!("abc12{index:02}")).collect();
         assert_eq!(unverified_claims(&candidates, &[]).len(), CLAIM_LIMIT);
+    }
+
+    #[test]
+    fn file_names_are_found_and_words_are_not() {
+        let text = "Ich habe BenutzerView.vue und benutzer.test.js angelegt, dazu src/main.rs.";
+        let files = claimed_files(text);
+        assert_eq!(
+            files,
+            vec!["BenutzerView.vue", "benutzer.test.js", "src/main.rs"],
+            "{files:?}"
+        );
+    }
+
+    #[test]
+    fn a_named_file_nothing_accounts_for_is_reported() {
+        use std::collections::HashSet;
+        let tracked: HashSet<String> = ["main.js".to_string(), "readme.md".to_string()].into();
+        let claimed = vec![
+            "src/main.js".to_string(),
+            "BenutzerView.vue".to_string(),
+            "benutzer.test.js".to_string(),
+        ];
+        let unknown = unknown_files(&claimed, &[], Some(&tracked));
+        assert_eq!(unknown, vec!["BenutzerView.vue", "benutzer.test.js"], "{unknown:?}");
+    }
+
+    #[test]
+    fn a_file_the_ledger_saw_written_is_fine_even_if_git_does_not_track_it() {
+        use std::collections::HashSet;
+        let tracked: HashSet<String> = HashSet::new();
+        let ledger = vec!["tally_tauri/ui/src/BenutzerView.vue".to_string()];
+        assert!(unknown_files(&["BenutzerView.vue".to_string()], &ledger, Some(&tracked)).is_empty());
+    }
+
+    #[test]
+    fn without_a_repository_nothing_is_claimed() {
+        let claimed = vec!["Irgendwas.vue".to_string()];
+        assert!(unknown_files(&claimed, &[], None).is_empty(), "cannot tell is not a no");
+    }
+
+    #[test]
+    fn a_bare_suffix_is_not_a_file() {
+        assert!(claimed_files("Das Format ist .vue und .js.").is_empty());
     }
 
     #[test]
