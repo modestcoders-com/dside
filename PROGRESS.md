@@ -6687,3 +6687,48 @@ importierten Gesprächs — erreichbar. `import-kilo.py` schreibt die Form jetzt
 Lehre: Ein plausibler Befund über ein fehlendes Feld ist noch kein Beweis. Der Unterschied war
 messbar, sobald ich die Oberfläche selbst fragen konnte — statt aus dem Code zu schließen, was sie
 tun müsste.
+
+## 152. Aus zwei Reparaturen wird ein Skill (2026-12-05)
+
+Nach dem Hermes-Import stand die Frage: machen wir daraus ein Plugin oder einen Skill für
+DeepVibe, für den nächsten Fall? Antwort: **Skill, kein Plugin.** Ein Plugin ist ein Werkzeug, das
+der Buddy während eines Gesprächs aufruft — hier geht es um eine Migration mit einem Verfahren und
+drei Skripten, die ein Mensch (oder der Buddy) einmal laufen lässt. Ein Plugin hätte die
+Reihenfolge nicht getragen, und die Reihenfolge ist der halbe Wert.
+
+Der Skill liegt in `~/.deepvibe/skills/import-kilo-history/` — dort, wo DeepVibe seine
+Benutzerskills liest (im Bundle nachgesehen: `resolveDefaultSkillRoots` → `<home>/.deepvibe/skills`,
+dazu `<home>/.agents/skills`). Aufbau:
+
+- `SKILL.md` — das Verfahren: messen, importieren, reparieren, auf einer Kopie prüfen. Mit dem
+  Hinweis, der diese Runde gekostet hat: einen Befund über ein fehlendes Feld nicht übernehmen,
+  ohne ihn zu messen.
+- `reference.md` — die Formen, die Beweistabelle und die Erklärung, warum `state.time` über die
+  ganze Sitzung entscheidet.
+- `scripts/doctor.py` — liest nur. Prüft Reihenfolge, Pflichtfelder je Teil-Typ, `state.time`,
+  Bildverweise, tasks-Zeile und ob das Projekt in der App geöffnet ist.
+- `scripts/import_kilo.py` — der Importeur, mit `--dry-run`, Projekt/Titel/Pfade als Argumente,
+  Bildern in den Artifact-Store, Laufzeit-Einträgen, tasks-Zeile und `recentProjects`.
+- `scripts/normalize_tool_parts.py` — repariert eine bereits importierte Sitzung.
+
+**Zwei eigene Fehler dabei gefunden und behoben**, beide von derselben Sorte „Werkzeug, das
+falschen Alarm schlägt":
+
+1. Der erste `doctor.py` verglich die Feldmengen mit einer anderen Sitzung und meldete als Fehler,
+   dass Bash-Teile `command` haben und Edit-Teile `filePath`. Natürlich haben sie das — es sind
+   verschiedene Werkzeuge. Umgebaut auf eine **Liste erforderlicher Felder** je Teil-Typ. Ein Arzt,
+   der grundlos Alarm schlägt, wird ignoriert; das ist schlimmer als keiner.
+2. Fehlende Bilder wurden als Blocker gemeldet. Die App selbst hinterlässt aber tote
+   Bildverweise (Store wird aufgeräumt, der Teil behält seine URL) — die Kontrollsitzung mit 4 210
+   Nachrichten hat 22 davon und rendert einwandfrei. Jetzt getrennt: **Blocker** (rendert nicht)
+   gegen **Datenverlust** (Bilder weg, Text bleibt), und nur der Blocker setzt den Exit-Code.
+
+**Beweis, dass der Skill funktioniert** — nicht behauptet, sondern gelaufen, auf Kopien: eine
+zweite, noch nicht importierte Kilo-Sitzung („Begrüßung", 305 Nachrichten, 1 111 Teile) mit dem
+Skill in eine Wegwerf-Datenbank importiert, `doctor.py` grün, Form geprüft (`tool: "Read"`,
+`state.time` gesetzt). Und dann gerendert: in einer isolierten Instanz auf einer Kopie des
+Datenverzeichnisses zeigt die Sitzung **698 Zeilen** mit echtem Text. Kein Modellaufruf, keine
+echte Datenbank angefasst.
+
+Der losen Kopie in `~/Downloads/deepvibe/` habe ich gelöscht — zwei Kopien eines Skripts laufen
+auseinander. Die Sicherungen der Datenbanken bleiben dort, sie sind Geschichte, kein Code.
