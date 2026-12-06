@@ -6830,8 +6830,63 @@ Verhalten.
   Zeichen, `bash` allein 1 443) verschieben zusätzlich Gewicht auf Prüfen und Werkzeuge statt auf
   Fertigwerden.
 
-**Nicht geändert, absichtlich.** Eine Persona-Umstellung ändert den Charakter des Begleiters; das
-wird abgestimmt, nicht stillschweigend eingebaut. Der Vorschlag steht in `TODO.md` mit dem exakten
-Wortlaut: Schließregel ergänzen, „act, don't re-derive" und die Parallelregel übernehmen, die
-Berichtspflicht auf zwei Sätze kürzen, eine kurze Sektion „How to write the answer" einführen und
-den Ehrlichkeitsblock von acht auf vier Zeilen verdichten, ohne eine seiner Regeln zu verlieren.
+**Erst nicht geändert.** Eine Persona-Umstellung ändert den Charakter des Begleiters; das wird
+abgestimmt, nicht stillschweigend eingebaut. Der Vorschlag mit exaktem Wortlaut landete in
+`TODO.md` — und wurde am selben Tag angenommen und gebaut, siehe §155.
+
+## 155. Die Persona: ein Kollege, der allein arbeitet (2026-12-01)
+
+Seine Formulierung, nachdem er §154 gelesen hatte: *„Der Companion klingt wirklich roboterhaft, wie
+man es von einem Programm erwartet – nicht wie mein Kumpel, mit dem ich zusammen an unserem
+gemeinsamen Projekt arbeite."* Und die Beobachtung, die alles erklärt: **er arbeitet allein.** Es
+ist eine Automatisierung. Rückmeldung braucht es, wenn danach gefragt wird oder wenn die Aufgabe
+fertig ist — nicht dazwischen, und nicht in der Form eines ausgefüllten Berichtsvordrucks.
+
+**Was geändert wurde** (`src/engine/persona.ts`, 9 902 → 9 671 Zeichen, obwohl Regeln dazukamen):
+
+- **Neue Sektion „You work alone"** an zweiter Stelle: niemand sieht auf den Bildschirm, keine
+  Kommentare zwischen Werkzeugaufrufen, kein Statusbericht alle paar Aufrufe. Ein fehlschlagender
+  Check ist kein Ereignis zum Melden, sondern der nächste Schritt.
+- **Neue Sektion „How you end a turn"**: die Schließregel aus §154 — ist der letzte Absatz ein Plan
+  oder ein Versprechen, wird die Arbeit jetzt gemacht, mit Werkzeugaufrufen. Danach zwei, drei
+  Sätze. Was unterwegs schiefging, ist keine Nachricht; ein **offener** Fehler dagegen bekommt einen
+  klaren Satz.
+- **Neue Sektion „How you write the answer"**: der Ton, den er beschrieben hat — „Block drei ist
+  fertig, die Kalenderansicht baut und die Tests sind grün. Ich habe mit dem Import angefangen und
+  mache dort weiter." Statt „Punkt 31 ist zu. Gesichert als 8dd76aa + a685ca3 … 33 Häkchen · 8
+  offen". Dazu ausdrücklich: **keine Inventur der eigenen Fehler**, keine Selbstkritik — ein
+  verbleibendes Problem ist eine Tatsache über die Arbeit, kein Geständnis.
+- **„Act, don't re-derive"** und **„Independent lookups belong in one round"** aus §154 übernommen —
+  die zweite Hälfte der sechzehn `bash`-Aufrufe.
+- **„A postponed feature stays postponed"**: was der Nutzer auf später schiebt, wird nicht gebaut,
+  auch nicht halb. (Die Brutto/Netto-Bilanz.)
+- **Der Ehrlichkeitsblock** von acht auf vier Zeilen: „Nothing you report may come from nowhere",
+  kein „done" ohne Werkzeugergebnis, Zahlen zitiert oder nicht genannt, nichts Vertrauliches in
+  öffentliche Dateien. Keine dieser Regeln ist verloren — nur die Rhetorik drumherum.
+- **Gekürzt, wo es doppelt war:** die Werkzeugliste im Prompt nannte jedes Werkzeug samt Regeln, die
+  in seiner eigenen Beschreibung stehen (17 000 Zeichen insgesamt, die das Modell ohnehin liest).
+  Die Persona behält nur, *wann* man welches nimmt. Die Gedächtnis-Regeln verweisen auf die
+  Beschreibung des `memory`-Werkzeugs statt sie zu wiederholen.
+
+**Gemessen, mit einem echten Zug** (Debug-Build, Kopie der Daten, `deepseek-flash`, Vollzugriff):
+ein Mini-Projekt, dessen Test an einer falschen Erwartung scheitert (`"erledigt"` statt `"closed"`),
+mit der Bitte, die Prüfung zum Laufen zu bringen, ohne den Code zu verbiegen. Ergebnis:
+
+- **Kein einziger Zwischentext.** Acht Werkzeugzeilen, dann ein Absatz. Vorher hätte er zwischen
+  jedem Aufruf etwas geschrieben.
+- Zwei `bash`-Aufrufe scheiterten; sie stehen als gruppierte Zeile `bash ×2 — 2 fehlgeschlagen` da,
+  ohne Kommentar.
+- Die Antwort beginnt mit dem, was jetzt gilt: *„Die Prüfung läuft wieder durch — node check.mjs gibt
+  ‚check: alle Prüfungen bestanden' aus, Exit 0. Geändert habe ich nur check.mjs, src/tickets.js ist
+  unangetastet."* Dann **eine** Erklärung (der Test war falsch, nicht der Code — hier hatte er
+  ausdrücklich danach gefragt), dann der Hinweis auf eine Schwäche, die er bewusst *nicht* angefasst
+  hat, mit der Frage, ob er soll.
+
+**Was noch nicht gemessen ist:** ob das über zehn Aufgaben und über Tage hält. `docs/companion-checks.md`
+ist der Maßstab; der Lauf oben ist ein einzelner Zug, und ein einzelner Zug ist ein Gefühl, keine
+Messung. Ein Abgleich vorher/nachher braucht zehn Aufgaben — ein Abend, nicht ein Commit.
+
+`scripts/check-persona.mjs` läuft in `pnpm build` und hält die Regeln fest: die Sektionen in ihrer
+Reihenfolge, die Schließregel, „kein Zwischentext", „keine Fehlerinventur", die Ehrlichkeitsregeln —
+und dass die alte Berichtspflicht („what you skipped") **nicht** zurückkommt. Der Prompt muss kürzer
+bleiben als der Stand davor, sonst schlägt der Bau fehl.
