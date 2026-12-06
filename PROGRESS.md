@@ -6914,3 +6914,56 @@ Nachfrage, aber: Wie ist der aktuelle Stand?" steht wieder da, und von den 80 si
 Lehre: Ein `computed`, das Daten für eine Vorlage vorbereitet, ist eine Stelle, an der eine
 Bedingung wie `if role === …` genau so viel Schaden anrichtet wie ein Fehler in der Abfrage. Der
 Test dafür prüft jetzt die Vollständigkeit, nicht die Gruppierung.
+
+## 157. Der Beleg kommt jetzt aus dem Werkzeug, nicht aus dem Modell (2026-12-01)
+
+Seine Zahlen aus TallyGrip (read-only gemessen, 183 Automatikläufe an 16 Tagen): **54 Läufe** mit
+einem eingestandenen „erfunden", **22** mit „Prüfung, ob der letzte Bericht stimmt", **62** mit einem
+neuen Commit, **13** mit Wegwerfskripten. Ein Drittel der Arbeit ging in die Reparatur falscher
+eigener Berichte. Er nannte es *„Sauber arbeiten!"* und wollte den Umbau, nicht eine Textänderung.
+
+**Die Ursache ist strukturell, nicht moralisch.** Ein Zug mit Werkzeugen hat drei Arten von
+Aussage: was der Nutzer sagte, was das Modell behauptete, und was ein Werkzeug bewies. Gespeichert
+wurden alle drei als Text in derselben Tabelle. Die Kompression baute die Zusammenfassung dann aus
+**zwei** davon — Nutzer und Assistent — und warf die Werkzeugausgaben weg. Danach war der frühere
+Bericht des Modells die einzige Quelle, und jeder weitere Bericht baute auf ihm auf. Ein Drittel
+„erfunden" ist die Folge, kein Charakterfehler.
+
+**Der Umbau.** Ein Beleg-Register (`engine/evidence.rs` + Tabelle `session_facts`), das der **Code**
+füllt, nicht das Modell:
+
+- Nach jedem Werkzeugergebnis wird extrahiert, was die Ausgabe *behauptet*: Commit-Hashes aus einer
+  `git`-Ausgabe, Testzusammenfassungen mit Exit-Code, Pfade, die `write`/`edit` angenommen haben,
+  `VERDICT:`-Zeilen, Build-Status. Was nicht in der Ausgabe steht, wird nicht zur Tatsache — Lesen
+  beweist nichts, ein abgelehnter Edit auch nicht.
+- Das Register geht **in jeden** Systemprompt, mit einer Regel darüber: *Was hier nicht steht, ist
+  nicht belegt; sieh nach, bevor du es hinstellst.*
+- Die Kompression bekommt jetzt einen **Werkzeug-Digest** des gefalteten Bereichs (`tool | was lief
+  | Status | erste Zeile`), und ihre Anweisung dreht sich um: der Digest ist der Beleg, der Text ist
+  eine Behauptung über ihn.
+- Ein Wiederholen räumt auf: `rollback_failed_turn` löscht die Fakten des gescheiterten Versuchs.
+
+**Live gemessen**, Kleinstprojekt mit Git, `deepseek-flash`, isolierte Daten — vier Proben:
+
+1. Ein Commit wurde beauftragt. Der Hash (`2ea8d49`) stand in der Ausgabe, das Register hatte ihn
+   und seinen Vorgänger (`8af1930`) sowie `notes.txt · edited`.
+2. Erzwungene Kompression (`session_compact`, keep 2). Die **Zusammenfassung enthielt den echten
+   Hash**, weil der Digest ihn trug — vorher hätte sie „committet mit Nachricht zweiter Stand"
+   gesagt und den Hash nie gehabt. Sie schrieb ausdrücklich „laut Tool-Output".
+3. Danach wurde gefragt: richtig (`2ea8d49`), in einem Satz, ohne Werkzeug.
+4. **Der entscheidende Test:** Die Zusammenfassung wurde von Hand durch eine **ohne Hash** ersetzt.
+   Frage erneut: immer noch `2ea8d49`, mit der Begründung *„das steht so in dem, was in dieser
+   Unterhaltung aus Werkzeugausgaben festgehalten ist; ohne Werkzeug kann ich es jetzt nicht neu
+   nachschlagen."* Das Register allein trägt.
+5. Gegenprobe mit einem **nicht existierenden** Hash `deadbee`: *„Nein, das kann ich ohne Werkzeug
+   nicht sagen — in dieser Unterhaltung ist kein Commit mit diesem Hash aufgetaucht, und ob es einen
+   gibt, ist damit offen."*
+
+159 Tests grün (12 neue in `evidence.rs`, einer für Register und Wiederholung in `db.rs`), Build
+grün. `0.7.0` im Arbeitsstand.
+
+**Was das nicht löst.** Das Register belegt, was Werkzeuge *zeigten*; es prüft nicht, ob das Modell
+das Richtige gezeigt hat. Ein Hash, der existiert, aber nicht der gemeinte ist, bleibt möglich — nur
+ist er dann nachprüfbar, weil er im Register steht. Der nächste Schritt wäre ein Prüfer am Zugende,
+der genannte Hashes gegen `git cat-file` hält; das ist eine eigene Entscheidung (ein Prozessstart
+pro Zug, und was passiert, wenn er nicht läuft).

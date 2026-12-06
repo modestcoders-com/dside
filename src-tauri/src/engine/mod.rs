@@ -1,5 +1,6 @@
 pub mod budget;
 pub mod deepseek;
+pub mod evidence;
 pub mod prompts;
 pub mod tools;
 pub mod types;
@@ -445,6 +446,46 @@ fn prompt_size(baseline: Option<(i64, i64)>, loaded: &[ChatMessage]) -> (i64, &'
 
 /// Replaces the older half of a conversation with a summary the model writes itself. The
 /// summary goes into the database and is what later turns send instead of those messages.
+/// One tool call as a line the summariser can read: what ran, how it ended, and the first line
+/// of its output that carries information. Output is cut hard — the digest is a reminder of what
+/// exists, not a copy of it.
+fn digest_line(name: &str, arguments: &str, output: &str, is_error: bool) -> String {
+    let subject = serde_json::from_str::<Value>(arguments)
+        .ok()
+        .and_then(|value| {
+            for key in ["command", "path", "pattern", "query", "claim"] {
+                if let Some(text) = value.get(key).and_then(Value::as_str) {
+                    return Some(text.trim().split('\n').next().unwrap_or("").to_string());
+                }
+            }
+            None
+        })
+        .unwrap_or_default();
+    let status = if is_error {
+        "failed"
+    } else {
+        output
+            .lines()
+            .next()
+            .and_then(|line| line.strip_prefix("exit code: "))
+            .map(|code| if code.trim() == "0" { "ok" } else { "nonzero" })
+            .unwrap_or("ok")
+    };
+    let first = output
+        .lines()
+        .map(str::trim)
+        .find(|line| {
+            !line.is_empty()
+                && *line != "stdout:"
+                && *line != "stderr:"
+                && !line.starts_with("exit code:")
+                && !line.starts_with("...output truncated")
+        })
+        .unwrap_or("");
+    let first: String = first.chars().take(120).collect();
+    format!("- {name} | {subject} | {status} | {first}\n")
+}
+
 pub async fn compact_session(
     app: &AppHandle,
     session_id: &str,
@@ -466,9 +507,10 @@ pub async fn compact_session(
         return Ok(None);
     }
 
-    let previous = db.session_summary(session_id)?.map(|(_, summary)| summary);
+    let previous_row = db.session_summary(session_id)?;
+    let since = previous_row.as_ref().map(|(id, _)| *id).unwrap_or(0);
     let mut transcript = String::new();
-    if let Some(previous) = previous {
+    if let Some((_, previous)) = previous_row {
         transcript.push_str("Earlier summary:\n");
         transcript.push_str(&previous);
         transcript.push_str("\n\n");
@@ -478,6 +520,17 @@ pub async fn compact_session(
             continue;
         }
         transcript.push_str(&format!("{role}: {text}\n"));
+    }
+
+    // The tool results, condensed. Without them the summary is prose about prose; with them it
+    // can keep "cargo test --workspace → 547 passed, exit 0" instead of "tests were run".
+    if let Ok(tools) = db.compactable_tools(session_id, since, through_message_id) {
+        if !tools.is_empty() {
+            transcript.push_str("\nTool results in this range (tool | what it ran | status | first line):\n");
+            for (name, arguments, output, is_error) in &tools {
+                transcript.push_str(&digest_line(name, arguments, output, *is_error));
+            }
+        }
     }
 
     // The summary is written by the same model, with the same configuration, in one turn
@@ -501,11 +554,12 @@ pub async fn compact_session(
          Keep what still matters: decisions and their reasons, facts about the user, the state of \
          the work, open tasks and next steps, and anything the user asked you to remember. Drop \
          pleasantries, repetition and detail that no longer influences anything. \
-         You are given user and assistant text only — tool results are not in this transcript, so you \
-         cannot see what was verified. Keep that distinction explicit: what the assistant said was \
-         checked stays 'reported as checked, by an output you no longer have', and anything merely \
-         claimed is kept as an open question ('unverified: ...'), never as a fact. Never turn a plan \
-         into a result while summarising, and never add facts the conversation did not contain. \
+         You are given the user and assistant text, and a digest of the tool results that ran in \
+         that range. Treat the digest as the evidence and the assistant's prose as a claim about \
+         it: keep what a tool result states (a hash that appeared in git output, a test summary \
+         with its exit code, a file the editor accepted) as a fact, and keep anything the prose \
+         asserted without a matching result as 'unverified: ...'. Never turn a plan into a result, \
+         and never add a fact the conversation did not contain. \
          Write notes, not prose, in the user's language. Never answer the conversation — only summarise it.",
     );
     let messages = vec![instructions, ChatMessage::user(transcript)];
@@ -2799,22 +2853,24 @@ async fn run_turn(
         system_prompt.push_str(&rules);
     }
 
-    // What the compression took away. The summary is written from user and assistant text, so
-    // every tool result before the fold point is gone — and a model that does not know that
-    // reconstructs its evidence. That is how a report full of hashes and counts becomes fiction
-    // while sounding like a measurement.
+    // What the tools actually proved, collected by the engine as the results arrived. It goes in
+    // every turn, before and after a compression: the model should never have to recall a hash
+    // from its own earlier prose, and the block tells it plainly that anything outside it is
+    // unverified. `folded_tool_results` only adds the warning that the outputs themselves are gone.
     if let Some(db) = app.try_state::<Db>() {
+        if let Ok(facts) = db.session_facts(session_id) {
+            if let Some(block) = evidence::block(&facts) {
+                system_prompt.push_str(&block);
+            }
+        }
         match db.folded_tool_results(session_id) {
             Ok(count) if count > 0 => {
                 system_prompt.push_str(&format!(
                     "\n\n## Context note\n\
                      Earlier in this conversation, {count} tool result(s) were folded into a \
-                     summary, and only the summary is still here — not the outputs themselves. \
-                     Anything from before that point is therefore unverified in this turn: a \
-                     number, a hash, a test count, a line number, a file's contents. Before you \
-                     state one, look it up again. Do not reconstruct a result from memory; that \
-                     is how a report becomes fiction while sounding certain. If you cannot check \
-                     it, say that you could not check it.\n"
+                     summary, so their full output is no longer here. The facts above are what \
+                     those results proved. Anything beyond them from before that point is \
+                     unverified in this turn — look it up before you state it.\n"
                 ));
             }
             _ => {}
@@ -3439,6 +3495,18 @@ async fn run_turn(
                     None,
                     Some(&call.id),
                 );
+                // What the output *proves*, recorded now, by code. This is what survives a
+                // compression, and it is the reason the model no longer has to quote its own
+                // earlier prose to remember what it verified.
+                let facts = evidence::extract(
+                    &call.function.name,
+                    &call.function.arguments,
+                    &tool_outcome.content,
+                    tool_outcome.is_error,
+                );
+                if let Err(error) = db.record_facts(session_id, message_id, &facts) {
+                    crate::log_line!("evidence: could not record {error}");
+                }
                 if call.function.name == "todowrite" {
                     let _ = db.replace_todos(session_id, &todos);
                 }

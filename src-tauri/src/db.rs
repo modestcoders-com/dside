@@ -49,6 +49,21 @@ CREATE TABLE IF NOT EXISTS session_usage (
   updated_at    INTEGER NOT NULL
 );
 
+-- What a tool result proved, written by the engine when the result arrives — never derived
+-- from the model's own prose (see engine/evidence.rs). It survives compression, which is the
+-- whole point: a summary is written from prose and loses the evidence, and a model that has
+-- lost the evidence starts quoting its own earlier reports. `message_id` makes a retry cheap:
+-- rolling a failed turn back removes the facts it produced.
+CREATE TABLE IF NOT EXISTS session_facts (
+  session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+  kind       TEXT NOT NULL,
+  key        TEXT NOT NULL,
+  detail     TEXT NOT NULL,
+  message_id INTEGER,
+  at         INTEGER NOT NULL,
+  PRIMARY KEY (session_id, kind, key)
+);
+
 -- Trust is earned over time, never by a single click: one row per awarded gesture, with a
 -- daily cap applied when it is written. The name is revealed when the total crosses the
 -- threshold (see TRUST_THRESHOLD).
@@ -782,6 +797,11 @@ impl Db {
         )
         .map_err(|error| error.to_string())?;
         conn.execute(
+            "DELETE FROM session_facts WHERE session_id = ?1 AND message_id > ?2",
+            params![session_id, last_user],
+        )
+        .map_err(|error| error.to_string())?;
+        conn.execute(
             "DELETE FROM messages WHERE session_id = ?1 AND id > ?2",
             params![session_id, last_user],
         )
@@ -1201,6 +1221,82 @@ impl Db {
              ON CONFLICT(session_id) DO UPDATE SET
                prompt_tokens = ?2, message_count = ?3, updated_at = ?4",
             params![session_id, prompt_tokens, message_count, unix_now()],
+        )
+        .map_err(|error| error.to_string())?;
+        Ok(())
+    }
+
+    /// Records what a tool result proved. Re-seeing the same fact refreshes its time instead of
+    /// duplicating it: a session that runs `git log` forty times has one commit, not forty.
+    pub fn record_facts(
+        &self,
+        session_id: &str,
+        message_id: Option<i64>,
+        facts: &[crate::engine::evidence::Fact],
+    ) -> Result<(), String> {
+        if facts.is_empty() {
+            return Ok(());
+        }
+        let conn = self.lock()?;
+        let now = unix_now();
+        for fact in facts {
+            conn.execute(
+                "INSERT INTO session_facts (session_id, kind, key, detail, message_id, at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+                 ON CONFLICT(session_id, kind, key) DO UPDATE SET
+                   detail = ?4, message_id = ?5, at = ?6",
+                params![
+                    session_id,
+                    fact.kind.as_str(),
+                    fact.key,
+                    fact.detail,
+                    message_id,
+                    now
+                ],
+            )
+            .map_err(|error| error.to_string())?;
+        }
+        Ok(())
+    }
+
+    /// The facts of a session, newest first. Unknown kinds are skipped rather than guessed at:
+    /// a row this build cannot read is a row it must not put in a prompt.
+    pub fn session_facts(
+        &self,
+        session_id: &str,
+    ) -> Result<Vec<crate::engine::evidence::Row>, String> {
+        let conn = self.lock()?;
+        let mut statement = conn
+            .prepare(
+                "SELECT kind, key, detail FROM session_facts
+                 WHERE session_id = ?1 ORDER BY at DESC",
+            )
+            .map_err(|error| error.to_string())?;
+        let rows = statement
+            .query_map(params![session_id], |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                ))
+            })
+            .map_err(|error| error.to_string())?;
+        let mut facts = Vec::new();
+        for row in rows {
+            let (kind, key, detail) = row.map_err(|error| error.to_string())?;
+            if let Some(kind) = crate::engine::evidence::Kind::from_str(&kind) {
+                facts.push(crate::engine::evidence::Row { kind, key, detail });
+            }
+        }
+        Ok(facts)
+    }
+
+    /// A retried turn must not keep the evidence it produced before it failed.
+    pub fn forget_facts_after(&self, session_id: &str, message_id: i64) -> Result<(), String> {
+        let conn = self.lock()?;
+        conn.execute(
+            "DELETE FROM session_facts WHERE session_id = ?1 AND message_id > ?2",
+            params![session_id, message_id],
         )
         .map_err(|error| error.to_string())?;
         Ok(())
@@ -1868,6 +1964,41 @@ impl Db {
                     row.get::<_, i64>(0)?,
                     row.get::<_, String>(1)?,
                     row.get::<_, String>(2)?,
+                ))
+            })
+            .map_err(|error| error.to_string())?;
+        rows.collect::<Result<Vec<_>, _>>()
+            .map_err(|error| error.to_string())
+    }
+
+    /// The tool calls of the range that is about to be folded, as a compact digest.
+    ///
+    /// Compression used to see user and assistant text only, so everything a tool had proved
+    /// vanished — and the model replaced it with its own earlier claims. Each line here is
+    /// `tool | what it ran | status | first meaningful line of its output`, which is enough for
+    /// the summariser to keep a fact instead of dropping it.
+    pub fn compactable_tools(
+        &self,
+        session_id: &str,
+        after_id: i64,
+        through_id: i64,
+    ) -> Result<Vec<(String, String, String, bool)>, String> {
+        let conn = self.lock()?;
+        let mut statement = conn
+            .prepare(
+                "SELECT name, COALESCE(arguments, ''), COALESCE(output, ''), is_error
+                 FROM tool_calls
+                 WHERE session_id = ?1 AND message_id > ?2 AND message_id <= ?3
+                 ORDER BY id",
+            )
+            .map_err(|error| error.to_string())?;
+        let rows = statement
+            .query_map(params![session_id, after_id, through_id], |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                    row.get::<_, i64>(3)? != 0,
                 ))
             })
             .map_err(|error| error.to_string())?;
@@ -2654,6 +2785,53 @@ mod tests {
 
     /// The report that started this: after a compression a model wrote hashes and test counts it
     /// had no evidence for. The count is what lets the engine say so in the prompt.
+    #[test]
+    fn facts_survive_a_compression_and_a_retry_removes_its_own() {
+        use crate::engine::evidence::{Fact, Kind, Row};
+        let directory = std::env::temp_dir().join(format!("ds-ide-facts-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&directory);
+        std::fs::create_dir_all(&directory).unwrap();
+        let db = Db::open(&directory.join("test.sqlite3")).unwrap();
+
+        db.create_session("s1", "t", "/tmp").unwrap();
+        let user = db.insert_message("s1", "user", Some("go"), None, None).unwrap();
+        let facts = vec![
+            Fact { kind: Kind::Commit, key: "576989d".into(), detail: "feat(user): admin".into() },
+            Fact { kind: Kind::File, key: "src/main.rs".into(), detail: "written".into() },
+        ];
+        db.record_facts("s1", Some(user), &facts).unwrap();
+
+        let stored: Vec<Row> = db.session_facts("s1").unwrap();
+        assert_eq!(stored.len(), 2);
+
+        // The same fact seen again is one row, not two — `git log` runs constantly.
+        db.record_facts("s1", Some(user), &facts).unwrap();
+        assert_eq!(db.session_facts("s1").unwrap().len(), 2);
+
+        // A summary that folds everything does not touch the ledger: that is the whole point.
+        db.set_session_summary("s1", user, "summary").unwrap();
+        assert_eq!(db.session_facts("s1").unwrap().len(), 2);
+
+        // A retried turn must not keep the evidence it produced before it failed.
+        let later = db.insert_message("s1", "assistant", Some("x"), None, None).unwrap();
+        db.record_facts(
+            "s1",
+            Some(later),
+            &[Fact { kind: Kind::Commit, key: "deadbee".into(), detail: "gone".into() }],
+        )
+        .unwrap();
+        assert_eq!(db.session_facts("s1").unwrap().len(), 3);
+        db.rollback_failed_turn("s1").unwrap();
+        let left = db.session_facts("s1").unwrap();
+        assert_eq!(left.len(), 2, "the retried turn's fact is gone, the earlier ones stay");
+        assert!(
+            left.iter().all(|row| row.key != "deadbee"),
+            "the fact produced by the failed turn must be gone: {left:?}"
+        );
+
+        let _ = std::fs::remove_dir_all(&directory);
+    }
+
     #[test]
     fn the_folded_tool_results_are_counted() {
         let directory = std::env::temp_dir().join(format!("ds-ide-fold-test-{}", std::process::id()));

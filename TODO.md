@@ -158,6 +158,20 @@ failures, one answer that opens with what is now true.
 **Open:** the measurement. `docs/companion-checks.md` before and after — ten tasks, same model,
 same permission stage, an evening. One turn is a feeling, not a measurement.
 
+## Built: the evidence ledger (2026-12-01, 0.7.0)
+
+PROGRESS §157. A tool result is now what proves a claim, and it survives compression: the engine
+records commits, test summaries with exit codes, accepted writes and verdicts into
+`session_facts`, injects them into every prompt, and gives the summariser a digest of the folded
+tool results instead of prose alone. Proven live: with the summary deliberately stripped of the
+commit hash, the companion still named the right one and said where it came from; asked about a
+hash that does not exist, it said it could not know.
+
+**Open, and it is the next real step:** a check at the end of a turn that holds every hash in the
+answer against `git cat-file -t`. That needs a decision — one process start per turn, and what
+happens when git is missing or the workspace is not a repository. Without it, a hash that exists
+but is the wrong one is still possible; it is at least verifiable now, because it sits in the ledger.
+
 ## Fixed: the empty user bubbles (2026-12-01)
 
 From §156: my timeline grouping memoised only assistant messages, so every request rendered as an
