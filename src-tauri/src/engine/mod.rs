@@ -440,6 +440,10 @@ fn estimated_tokens(messages: &[ChatMessage]) -> i64 {
 const COMPACT_AT: f64 = 0.75;
 const KEEP_RECENT: usize = 8;
 
+/// How long a consolidated summary may get. It is a *note* meant to be carried in every prompt of
+/// the session; at a few hundred lines it would cost more than the turns it replaces.
+pub const MAX_SUMMARY_LINES: usize = 60;
+
 /// What the next request will probably cost. The provider's own count for the last request is
 /// exact — it includes the system prompt and the tool schemas, which the character estimate
 /// never sees — so it is used when it still describes a prefix of what is loaded. Only the
@@ -538,6 +542,28 @@ async fn unverified_hashes(
     unverified
 }
 
+/// The instructions the summariser runs with. A function, not a literal inside the call, so the
+/// contract can be tested against the real text instead of a copy of it.
+fn compaction_instructions(max_lines: usize) -> String {
+    format!(
+        "You compress the earlier part of a conversation so it can be replaced by your summary. \
+         Keep what still matters: decisions and their reasons, facts about the user, the state of \
+         the work, open tasks and next steps, and anything the user asked you to remember. Drop \
+         pleasantries, repetition and detail that no longer influences anything. \
+         You are given the user and assistant text, and a digest of the tool results that ran in \
+         that range. Treat the digest as the evidence and the assistant's prose as a claim about \
+         it: keep what a tool result states (a hash that appeared in git output, a test summary \
+         with its exit code, a file the editor accepted) as a fact, and keep anything the prose \
+         asserted without a matching result as 'unverified: ...'. Never turn a plan into a result, \
+         and never add a fact the conversation did not contain. \
+         Write notes, not prose, in the user's language. Never answer the conversation — only summarise it.\n\
+         IMPORTANT: you are given the earlier summary plus what happened since. Produce ONE \
+         consolidated note that replaces both — not an appendix, not the old note with additions. \
+         Drop anything that no longer influences the work. A summary that grows with every \
+         compression stops being a summary: keep it under {max_lines} lines.",
+    )
+}
+
 pub async fn compact_session(
     app: &AppHandle,
     session_id: &str,
@@ -601,19 +627,7 @@ pub async fn compact_session(
         return Err("engine: API key is missing".to_string());
     }
 
-    let instructions = ChatMessage::system(
-        "You compress the earlier part of a conversation so it can be replaced by your summary. \
-         Keep what still matters: decisions and their reasons, facts about the user, the state of \
-         the work, open tasks and next steps, and anything the user asked you to remember. Drop \
-         pleasantries, repetition and detail that no longer influences anything. \
-         You are given the user and assistant text, and a digest of the tool results that ran in \
-         that range. Treat the digest as the evidence and the assistant's prose as a claim about \
-         it: keep what a tool result states (a hash that appeared in git output, a test summary \
-         with its exit code, a file the editor accepted) as a fact, and keep anything the prose \
-         asserted without a matching result as 'unverified: ...'. Never turn a plan into a result, \
-         and never add a fact the conversation did not contain. \
-         Write notes, not prose, in the user's language. Never answer the conversation — only summarise it.",
-    );
+    let instructions = ChatMessage::system(compaction_instructions(MAX_SUMMARY_LINES));
     let messages = vec![instructions, ChatMessage::user(transcript)];
 
     let mut sink = |_kind: deepseek::DeltaKind, _chunk: &str| {};
@@ -621,6 +635,17 @@ pub async fn compact_session(
     let summary = outcome.content.trim().to_string();
     if summary.is_empty() {
         return Err("compression produced nothing".to_string());
+    }
+
+    // A summary that keeps growing is no longer a summary and starts to cost what it saves. This
+    // does not cut it — dropping information silently is the failure this whole module exists to
+    // prevent — it says so in the log, so the prompt can be sharpened with evidence.
+    let lines = summary.lines().count();
+    if lines > MAX_SUMMARY_LINES {
+        crate::log_line!(
+            "compaction: summary for {session_id} has {lines} lines, over the {MAX_SUMMARY_LINES} \
+             the instructions ask for"
+        );
     }
 
     db.set_session_summary(session_id, through_message_id, &summary)?;
@@ -3667,6 +3692,25 @@ async fn run_turn(
     }
 
     (seq, outcome_result)
+}
+
+#[cfg(test)]
+mod compaction_contract {
+    /// The summary is meant to be *consolidated*, not appended to. It grew with every compression
+    /// once, because the instruction only said "keep what matters" and the old note was part of the
+    /// input. These assertions run against the text the engine actually sends.
+    #[test]
+    fn the_real_instructions_ask_for_one_consolidated_note() {
+        let instructions = super::compaction_instructions(super::MAX_SUMMARY_LINES);
+        assert!(instructions.contains("consolidated"), "{instructions}");
+        assert!(instructions.contains("not an appendix"), "{instructions}");
+        assert!(instructions.contains("the digest as the evidence"), "{instructions}");
+        assert!(
+            instructions.contains(&format!("under {} lines", super::MAX_SUMMARY_LINES)),
+            "the cap it states has to be the cap the code checks: {instructions}"
+        );
+        assert!(super::MAX_SUMMARY_LINES <= 80, "a note carried in every prompt stays short");
+    }
 }
 
 #[cfg(test)]

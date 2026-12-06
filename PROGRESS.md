@@ -7025,3 +7025,41 @@ fertige Antwort:
 
 164 Tests grün (fünf neue für `claimed_hashes` und `unverified_claims`), Build grün, keine
 Dead-Code-Warnung mehr. `0.7.1` im Arbeitsstand.
+
+## 160. Die Zusammenfassung konsolidiert sich, statt zu wachsen (2026-12-01)
+
+Der letzte Baustein des Umbaus. Die Anweisung an den Zusammenfasser sagte nur „behalte, was zählt" —
+und weil die **alte** Zusammenfassung Teil der Eingabe war, behielt das Modell sie mit. Ergebnis:
+jede Kompression hat die vorige an die neue geklebt, und die Notiz wuchs mit der Sitzung, bis sie
+mehr kostete als die Züge, die sie ersetzte.
+
+**Geändert** (`compaction_instructions`, jetzt eine Funktion statt eines Literals im Aufruf):
+
+> Du bekommst die frühere Zusammenfassung **plus** das, was seither passiert ist. Erzeuge **eine**
+> konsolidierte Notiz, die beides ersetzt — keinen Anhang, nicht die alte Notiz mit Zusätzen. Wirf
+> weg, was die Arbeit nicht mehr beeinflusst. Eine Zusammenfassung, die mit jeder Kompression
+> wächst, ist keine. Halte sie unter 60 Zeilen.
+
+Überschreitet das Ergebnis die Grenze, wird es **nicht** abgeschnitten — stilles Weglassen ist
+genau der Fehler, gegen den dieses Modul gebaut ist — sondern im Log benannt, damit die Anweisung
+mit Belegen geschärft werden kann.
+
+**Live geprüft.** Sitzung mit einer absichtlich überlangen Alt-Zusammenfassung (6 073 Zeichen,
+79 Platzhalter-Punkte) und sechs neuen Nachrichten. Nach der Kompression: **449 Zeichen**, die
+Platzhalter entfallen, und was nur behauptet war, steht als `unverified` darin:
+
+> - Repo: klein, aktuell ein einziger Commit (b94f238, Nachricht „start") — **unverified:** Angabe
+>   stammt aus Assistenten-Aussage, kein Tool-Ergebnis im Verlauf.
+> - Nächster geplanter Schritt: Zeiterfassung (noch nicht begonnen) — **unverified:** nur als Plan
+>   genannt, kein Ergebnis.
+> - Die früheren 79 Punkte waren Platzhalter ohne Einfluss auf den Stand und sind entfallen.
+
+Ein erster Versuch lief gar nicht — `keep_recent` war größer als die Zahl der Nachrichten, und die
+Funktion gab korrekt `None` zurück. Ich hatte den Test falsch aufgebaut, nicht der Code.
+
+Der Vertrag wird gegen **den echten Text** geprüft (eine Funktion liefert ihn, der Test liest sie):
+„consolidated", „not an appendix", „the digest as the evidence", und die genannte Zeilengrenze muss
+die sein, die der Code prüft. Der erste Anlauf dieses Tests prüfte einen selbstgebauten String —
+eine Attrappe, die immer grün ist; das habe ich beim Lesen bemerkt und ersetzt.
+
+165 Tests, Build grün, `0.7.2` im Arbeitsstand.
