@@ -124,8 +124,8 @@ Both were decisions before they were code; both were decided and built in this r
 
   Fixed in the live store (9 271 parts rewritten, backup
   `session-db-vor-toolfix-…sqlite`), verified by rendering the repaired copy: 20 569 rows, the
-  oldest reachable (row 2 after scrolling up). `~/Downloads/deepvibe/import-kilo.py` writes
-  `time` now.
+  oldest reachable (row 2 after scrolling up). The importer is a skill now
+  (`~/.deepvibe/skills/import-kilo-history/`) and writes `time` from the start.
 
 ## Done in 0.6.5 (published 2026-11-15)
 

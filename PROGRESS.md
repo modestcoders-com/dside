@@ -6682,7 +6682,8 @@ geöffnet war, zeigte die Komponente selbst: `sessionKey` war die richtige ID, `
 (`state.time` statt `startedAt`/`completedAt`), Sicherung
 `session-db-vor-toolfix-20261205-2344.sqlite`. Danach die *reale* Datenbank als Kopie erneut
 gerendert: **20 569 Zeilen**, 60 im Fenster, und beim Hochscrollen ist Zeile 2 — der Anfang des
-importierten Gesprächs — erreichbar. `import-kilo.py` schreibt die Form jetzt von Anfang an richtig.
+importierten Gesprächs — erreichbar. Der Importeur (seit §152 ein Skill unter
+`~/.deepvibe/skills/import-kilo-history/`) schreibt die Form von Anfang an richtig.
 
 Lehre: Ein plausibler Befund über ein fehlendes Feld ist noch kein Beweis. Der Unterschied war
 messbar, sobald ich die Oberfläche selbst fragen konnte — statt aus dem Code zu schließen, was sie
