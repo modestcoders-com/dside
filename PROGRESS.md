@@ -6967,3 +6967,21 @@ das Richtige gezeigt hat. Ein Hash, der existiert, aber nicht der gemeinte ist, 
 ist er dann nachprüfbar, weil er im Register steht. Der nächste Schritt wäre ein Prüfer am Zugende,
 der genannte Hashes gegen `git cat-file` hält; das ist eine eigene Entscheidung (ein Prozessstart
 pro Zug, und was passiert, wenn er nicht läuft).
+
+## 158. Ein Systemprompt, nicht zwei (2026-12-01)
+
+Beim Umbau für §157 aufgefallen: Mit einer vorhandenen Zusammenfassung gingen **zwei**
+System-Nachrichten an den Anbieter — eine für die Zusammenfassung, eine für Persona und Register.
+Das war schon vorher so. Provider behandeln mehrere System-Nachrichten unterschiedlich (manche
+verketten sie, manche lesen nur die erste, manche lehnen ab); ein Produkt, das an DeepSeek geht,
+darf sich auf so etwas nicht verlassen.
+
+**Geändert:** `load_llm_messages` liefert nur noch die Nachrichten, die die Zusammenfassung nicht
+abdeckt; die Zusammenfassung hängt der Aufrufer an **denselben** Systemprompt, in dieser Reihenfolge:
+Persona → Erinnerungen → Projektanweisungen → Zusammenfassung → Beleg-Register → Kontext-Hinweis →
+Plugin-Notizen. Ein Test hält fest, dass `load_llm_messages` nie eine Systemrolle zurückgibt, und
+der Kontext-Ring zählt Zusammenfassung und Register jetzt mit, damit er nicht kleiner aussieht als
+die Anfrage, die gleich geht.
+
+Live geprüft mit einer Sitzung, die eine Zusammenfassung von Anfang an hat: das Modell bekam sie
+über den einen Prompt und zitierte sie richtig. 159 Tests, Build grün.

@@ -1042,11 +1042,10 @@ impl Db {
         // them. Older databases can contain orphans (from the per-round bug), so anything
         // without a matching call is dropped instead of being sent and rejected.
         let mut pending_calls: std::collections::HashSet<String> = std::collections::HashSet::new();
-        if let Some((_, summary)) = summary_of(&conn, session_id)? {
-            messages.push(crate::engine::types::ChatMessage::system(format!(
-                "Earlier in this conversation (compressed, keep it in mind):\n{summary}"
-            )));
-        }
+        // The summary is *not* added here. It belongs in the same system message as the persona
+        // and the evidence ledger — a request with two system messages is a request providers
+        // treat differently from one, and nothing about a conversation needs that. The caller
+        // reads it with `session_summary` and appends it to the prompt it builds.
         for row in rows {
             let (role, content, tool_calls, tool_call_id, parts) =
                 row.map_err(|error| error.to_string())?;
@@ -3298,14 +3297,18 @@ mod tests {
         db.set_session_summary("s1", through, "Zusammenfassung der ersten beiden").unwrap();
 
         let sent = db.load_llm_messages("s1").unwrap();
-        assert_eq!(sent.len(), 3, "summary plus the two messages it does not cover");
-        assert!(sent[0]
-            .content
-            .as_deref()
-            .unwrap_or_default()
-            .contains("Zusammenfassung der ersten beiden"));
-        assert_eq!(sent[1].content.as_deref(), Some("dritter"));
-        assert_eq!(sent[2].content.as_deref(), Some("vierter"));
+        assert_eq!(sent.len(), 2, "only the messages the summary does not cover");
+        assert!(
+            sent.iter().all(|message| message.role != "system"),
+            "the prompt has exactly one system message and the caller builds it"
+        );
+        assert_eq!(sent[0].content.as_deref(), Some("dritter"));
+        assert_eq!(sent[1].content.as_deref(), Some("vierter"));
+        // The summary reaches the model through the caller's system prompt, not as a second
+        // system message. `session_summary` is where it comes from.
+        let (through_id, summary) = db.session_summary("s1").unwrap().expect("a summary");
+        assert_eq!(through_id, through);
+        assert!(summary.contains("Zusammenfassung der ersten beiden"));
 
         assert_eq!(
             db.compactable_messages("s1").unwrap().len(),

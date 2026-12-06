@@ -166,7 +166,19 @@ pub fn context_status(app: AppHandle, session_id: String) -> Result<ContextStatu
     let Some(db) = app.try_state::<Db>() else {
         return Err("engine: database unavailable".to_string());
     };
-    let loaded = db.load_llm_messages(&session_id)?;
+    let mut loaded = db.load_llm_messages(&session_id)?;
+    // The summary and the evidence ledger are part of the prompt now, so the ring has to count
+    // them — otherwise a compressed session looks smaller than the request it sends.
+    if let Ok(Some((_, summary))) = db.session_summary(&session_id) {
+        if !summary.trim().is_empty() {
+            loaded.insert(0, ChatMessage::system(summary));
+        }
+    }
+    if let Ok(facts) = db.session_facts(&session_id) {
+        if let Some(block) = evidence::block(&facts) {
+            loaded.insert(0, ChatMessage::system(block));
+        }
+    }
     let baseline = db.session_usage(&session_id).unwrap_or(None);
     let (used, basis) = prompt_size(baseline, &loaded);
     Ok(ContextStatus {
@@ -2858,6 +2870,16 @@ async fn run_turn(
     // from its own earlier prose, and the block tells it plainly that anything outside it is
     // unverified. `folded_tool_results` only adds the warning that the outputs themselves are gone.
     if let Some(db) = app.try_state::<Db>() {
+        // The compressed summary lives in *this* message, not in a second system message:
+        // one system prompt is what every provider treats the same way.
+        if let Ok(Some((_, summary))) = db.session_summary(session_id) {
+            if !summary.trim().is_empty() {
+                system_prompt.push_str(&format!(
+                    "\n\n## Earlier in this conversation (compressed — keep it in mind)\n{}\n",
+                    summary.trim()
+                ));
+            }
+        }
         if let Ok(facts) = db.session_facts(session_id) {
             if let Some(block) = evidence::block(&facts) {
                 system_prompt.push_str(&block);
