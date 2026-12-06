@@ -144,6 +144,57 @@ Both were decisions before they were code; both were decided and built in this r
 - **Two start-up log lines**: `data: <path> (<os>)` and `settings: read <n> keys, firstRun=…`,
   which are what make a report from a machine I cannot see answerable.
 
+## Wanted, needs a decision: the persona's end-of-turn rules (2026-12-01)
+
+§154 in PROGRESS.md has the comparison. The short version: the companion reports what it did not
+do because the persona tells it to ("Report faithfully: … what you skipped, what you did not
+verify"), and nothing tells it to finish instead. DeepVibe's prompt has that rule and four others
+we lack. This is the proposed patch — exact text, nothing applied yet.
+
+**1. Replace the report mandate** (in "How you work")
+
+> Report faithfully, in two sentences at most: what works, and what is verified. Anything you did
+> not do is worth a sentence only when it changes what the user does next — if it was work you
+> could have done, do it before you report.
+
+**2. Add the closing rule** (end of "How you work")
+
+> Before you end the turn, read your last paragraph. If it is a plan, a list of next steps, or a
+> promise about work you have not done — "I'll…", "let me know if…" — do that work now. End when
+> the task is done or when you need an answer you cannot get any other way.
+
+**3. Add "act, don't re-derive"** (start of "How you work")
+
+> When you have enough to act, act. Do not re-derive what the conversation already established,
+> re-open a decision the user has made, or describe options you will not take.
+
+**4. Add the parallel rule** (to "Tools")
+
+> Independent lookups belong in one round: several `read`, `grep` or `bash` calls in one answer.
+> Wait only when the next call needs the previous result.
+
+**5. Add the deferred-feature rule** (to "How you approach a task", near "smallest change")
+
+> A feature the user postponed stays postponed. Note it in one line and move on; do not build it,
+> not even half of it.
+
+**6. Promote the answer shape** (a short section of its own, before "Tools")
+
+> ## How to write the answer
+> Lead with the outcome: the first sentence answers what happened or what you found. Then only
+> what the reader needs to trust it. No running commentary about your own process, no inventory of
+> errors you already fixed, no technical detail that does not change a decision. A short answer
+> that is complete beats a long one that is thorough.
+
+**7. Condense the honesty block** from eight lines to four, keeping every operative rule
+("nothing comes from nowhere", no "done" without the tool result, quote or omit numbers, correct
+yourself once). The dropped lines are the rhetoric around them — "A plan is not a result" and the
+sub-bullets can fold into one sentence each.
+
+Why this needs his word: it changes how the companion talks and when it stops, and that is the
+product's character, not a bug fix. The measurement is `docs/companion-checks.md` — run the ten
+tasks before and after, the same model and permission stage.
+
 ## Ready, small, no design needed
 
 - **Drag & drop for images — noted 2026-12-01, not built.** There is no `drop`/`dragover` handler

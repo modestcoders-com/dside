@@ -297,6 +297,9 @@ export const fr: Messages = {
     copied: "Copié",
     copyFailed: "Échec de la copie",
     screenshotAlt: "Capture d'écran",
+    groupDone: "{count} terminés",
+    groupFailed: "{count} échoués",
+    groupRunning: "{count} en cours",
   },
   search: {
     title: "Recherche de sessions et de messages",

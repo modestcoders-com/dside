@@ -298,6 +298,9 @@ export const ru: Messages = {
     copied: "Скопировано",
     copyFailed: "Не удалось скопировать",
     screenshotAlt: "Снимок экрана",
+    groupDone: "готово: {count}",
+    groupFailed: "с ошибкой: {count}",
+    groupRunning: "выполняется: {count}",
   },
   search: {
     title: "Поиск сессий и сообщений",

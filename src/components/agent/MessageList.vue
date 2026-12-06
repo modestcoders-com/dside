@@ -8,9 +8,10 @@ import { activeSessionId } from "../../stores/sessions";
 import { openFileHistory } from "../../stores/workArea";
 import { resolveWorkspacePath } from "../../composables/useFollow";
 import { resumesBySession, retryTurn } from "../../composables/useEngine";
-import type { ChatMessage } from "../../types";
+import { callLine, groupTools, tallyTools, type ToolEntry } from "../../lib/toolGroups";
+import type { ChatMessage, ToolActivity } from "../../types";
 
-defineProps<{
+const props = defineProps<{
   messages: ChatMessage[];
   hasOlder?: boolean;
   loadingOlder?: boolean;
@@ -34,6 +35,47 @@ function isOpen(id: string): boolean {
 
 function toggle(id: string): void {
   open.value[id] = !open.value[id];
+}
+
+/**
+ * Consecutive calls of the same tool become one row (see `lib/toolGroups.ts` for the rule).
+ * Memoised per message id: recomputing on every streaming delta would walk every part again,
+ * and a streaming answer re-renders many times a second.
+ */
+const entriesByMessage = computed(() => {
+  const map = new Map<string, ToolEntry[]>();
+  for (const message of props.messages) {
+    if (message.role === "assistant") map.set(message.id, groupTools(message.parts ?? []));
+  }
+  return map;
+});
+
+function entriesFor(message: ChatMessage): ToolEntry[] {
+  return entriesByMessage.value.get(message.id) ?? [];
+}
+
+/** How a group went, in the words a single chip uses for one call. */
+function groupSummary(tools: ToolActivity[]): string {
+  const { done, failed, running } = tallyTools(tools);
+  const parts: string[] = [];
+  if (done > 0) parts.push(t("message.groupDone", { count: done }));
+  if (failed > 0) parts.push(t("message.groupFailed", { count: failed }));
+  if (running > 0) parts.push(t("message.groupRunning", { count: running }));
+  return parts.join(" · ");
+}
+
+function groupMs(tools: ToolActivity[]): number {
+  return tallyTools(tools).totalMs;
+}
+
+const groupOpen = ref<Record<string, boolean>>({});
+
+function isGroupOpen(key: string): boolean {
+  return groupOpen.value[key] === true;
+}
+
+function toggleGroup(key: string): void {
+  groupOpen.value[key] = !groupOpen.value[key];
 }
 
 /**
@@ -173,108 +215,188 @@ onBeforeUnmount(() => {
     >
       <div class="bubble">
         <!-- The answer as a timeline: what was said and what was run, in that order. -->
-        <template v-for="(part, index) in message.parts ?? []" :key="index">
-          <details
-            v-if="part.kind === 'reasoning'"
-            class="reasoning"
-            :class="{ live: message.streaming }"
-            @toggle="keepClosed($event, message.streaming)"
-          >
-            <summary>
-              <span>{{ t("message.reasoning") }}</span>
-              <span class="reasoning-count">
-                {{ part.text.length.toLocaleString() }} {{ t("message.characters") }}
-              </span>
-            </summary>
-            <div class="reasoning-body">{{ part.text }}</div>
-          </details>
+        <template v-for="entry in entriesFor(message)" :key="entry.key">
+          <template v-if="entry.kind === 'part'">
+            <details
+              v-if="entry.part.kind === 'reasoning'"
+              class="reasoning"
+              :class="{ live: message.streaming }"
+              @toggle="keepClosed($event, message.streaming)"
+            >
+              <summary>
+                <span>{{ t("message.reasoning") }}</span>
+                <span class="reasoning-count">
+                  {{ entry.part.text.length.toLocaleString() }} {{ t("message.characters") }}
+                </span>
+              </summary>
+              <div class="reasoning-body">{{ entry.part.text }}</div>
+            </details>
 
-          <img
-            v-else-if="part.kind === 'image' && part.preview"
-            class="attachment"
-            :src="part.preview"
-            :alt="part.name"
-            :title="part.name"
-          />
+            <img
+              v-else-if="entry.part.kind === 'image' && entry.part.preview"
+              class="attachment"
+              :src="entry.part.preview"
+              :alt="entry.part.name"
+              :title="entry.part.name"
+            />
 
-          <!-- A picture without a stored preview still says which file it was. -->
-          <div v-else-if="part.kind === 'image'" class="attachment-name">{{ part.name }}</div>
+            <!-- A picture without a stored preview still says which file it was. -->
+            <div v-else-if="entry.part.kind === 'image'" class="attachment-name">
+              {{ entry.part.name }}
+            </div>
 
-          <MarkdownText
-            v-else-if="part.kind === 'text'"
-            :text="part.text"
-            :user="message.role === 'user'"
-            :streaming="message.streaming"
-            :tooltip="message.role === 'user' ? undefined : t('message.raw')"
-          />
+            <MarkdownText
+              v-else-if="entry.part.kind === 'text'"
+              :text="entry.part.text"
+              :user="message.role === 'user'"
+              :streaming="message.streaming"
+              :tooltip="message.role === 'user' ? undefined : t('message.raw')"
+            />
 
-          <!-- No wrapper per tool: one margin on the chip itself, so two chips in a row are
-               exactly one gap apart instead of one per wrapper plus one per element. -->
+            <template v-else-if="entry.part.kind === 'tool'">
+              <button
+                class="tool"
+                :class="{
+                  error: entry.part.tool.isError,
+                  running: entry.part.tool.running,
+                  cancelled: entry.part.tool.cancelled,
+                }"
+                type="button"
+                @click="toggle(entry.part.tool.id)"
+              >
+                <Icon :name="isOpen(entry.part.tool.id) ? 'chevron-down' : 'chevron-right'" :size="12" />
+                <Icon
+                  :name="
+                    entry.part.tool.running
+                      ? 'reload'
+                      : entry.part.tool.cancelled || entry.part.tool.isError
+                        ? 'x'
+                        : 'check'
+                  "
+                  :size="12"
+                />
+                <span class="tool-name">{{ entry.part.tool.name }}</span>
+                <span class="tool-state">
+                  {{
+                    entry.part.tool.running
+                      ? t("engine.running")
+                      : entry.part.tool.cancelled
+                        ? t("engine.cancelled")
+                        : entry.part.tool.isError
+                          ? t("engine.failed")
+                          : t("engine.done")
+                  }}
+                </span>
+                <span v-if="entry.part.tool.durationMs" class="tool-time">
+                  {{ entry.part.tool.durationMs }}ms
+                </span>
+              </button>
+
+              <div v-if="isOpen(entry.part.tool.id)" class="tool-detail">
+                <div v-if="entry.part.tool.arguments" class="tool-command">
+                  {{ entry.part.tool.arguments }}
+                </div>
+                <pre v-if="entry.part.tool.output" class="tool-output">{{ entry.part.tool.output }}</pre>
+                <img
+                  v-if="entry.part.tool.image"
+                  class="tool-image"
+                  :src="entry.part.tool.image"
+                  :alt="t('message.screenshotAlt')"
+                />
+                <button
+                  v-if="
+                    (entry.part.tool.name === 'write' || entry.part.tool.name === 'edit') &&
+                    !entry.part.tool.isError &&
+                    entry.part.tool.arguments
+                  "
+                  class="tool-diff"
+                  type="button"
+                  @click="showChange(entry.part.tool)"
+                >
+                  <Icon name="clock" :size="13" />
+                  <span>{{ t("viewFile.history") }}</span>
+                </button>
+                <p v-if="settings.permission === 'full'" class="tool-note">
+                  {{ t("message.autoApproved") }}
+                </p>
+              </div>
+            </template>
+          </template>
+
+          <!-- Several calls of one tool in a row: one row, the calls inside it. -->
           <template v-else>
             <button
-              class="tool"
-              :class="{
-                error: part.tool.isError,
-                running: part.tool.running,
-                cancelled: part.tool.cancelled,
-              }"
+              class="tool tool-group"
+              :class="{ error: entry.tools.some((tool) => tool.isError) }"
               type="button"
-              @click="toggle(part.tool.id)"
+              @click="toggleGroup(entry.key)"
             >
-              <Icon :name="isOpen(part.tool.id) ? 'chevron-down' : 'chevron-right'" :size="12" />
+              <Icon :name="isGroupOpen(entry.key) ? 'chevron-down' : 'chevron-right'" :size="12" />
               <Icon
                 :name="
-                  part.tool.running
+                  entry.tools.some((tool) => tool.running)
                     ? 'reload'
-                    : part.tool.cancelled || part.tool.isError
+                    : entry.tools.some((tool) => tool.isError || tool.cancelled)
                       ? 'x'
                       : 'check'
                 "
                 :size="12"
               />
-              <span class="tool-name">{{ part.tool.name }}</span>
-              <span class="tool-state">
-                {{
-                  part.tool.running
-                    ? t("engine.running")
-                    : part.tool.cancelled
-                      ? t("engine.cancelled")
-                      : part.tool.isError
-                        ? t("engine.failed")
-                        : t("engine.done")
-                }}
-              </span>
-              <span v-if="part.tool.durationMs" class="tool-time">{{ part.tool.durationMs }}ms</span>
+              <span class="tool-name">{{ entry.name }} ×{{ entry.tools.length }}</span>
+              <span class="tool-state">{{ groupSummary(entry.tools) }}</span>
+              <span v-if="groupMs(entry.tools)" class="tool-time">{{ groupMs(entry.tools) }}ms</span>
             </button>
 
-            <div v-if="isOpen(part.tool.id)" class="tool-detail">
-              <div v-if="part.tool.arguments" class="tool-command">{{ part.tool.arguments }}</div>
-              <pre v-if="part.tool.output" class="tool-output">{{ part.tool.output }}</pre>
-              <img
-                v-if="part.tool.image"
-                class="tool-image"
-                :src="part.tool.image"
-                :alt="t('message.screenshotAlt')"
-              />
-              <button
-                v-if="
-                  (part.tool.name === 'write' || part.tool.name === 'edit') &&
-                  !part.tool.isError &&
-                  part.tool.arguments
-                "
-                class="tool-diff"
-                type="button"
-                @click="showChange(part.tool)"
+            <ol v-if="isGroupOpen(entry.key)" class="tool-group-list">
+              <li
+                v-for="(tool, position) in entry.tools"
+                :key="tool.id"
+                class="tool-group-item"
+                :class="{
+                  failed: tool.isError,
+                  cancelled: tool.cancelled,
+                  running: tool.running,
+                  open: isOpen(tool.id),
+                }"
               >
-                <Icon name="clock" :size="13" />
-                <span>{{ t("viewFile.history") }}</span>
-              </button>
-              <p v-if="settings.permission === 'full'" class="tool-note">
-                {{ t("message.autoApproved") }}
-              </p>
-            </div>
-          </template>
+                <button class="tool-group-line" type="button" @click="toggle(tool.id)">
+                  <span class="tool-group-index">{{ position + 1 }}</span>
+                  <Icon
+                    :name="
+                      tool.running ? 'reload' : tool.cancelled || tool.isError ? 'x' : 'check'
+                    "
+                    :size="11"
+                  />
+                  <code class="tool-group-call">{{ callLine(tool) || tool.name }}</code>
+                  <span v-if="tool.durationMs" class="tool-time">{{ tool.durationMs }}ms</span>
+                </button>
 
+                <div v-if="isOpen(tool.id)" class="tool-detail">
+                  <div v-if="tool.arguments" class="tool-command">{{ tool.arguments }}</div>
+                  <pre v-if="tool.output" class="tool-output">{{ tool.output }}</pre>
+                  <img
+                    v-if="tool.image"
+                    class="tool-image"
+                    :src="tool.image"
+                    :alt="t('message.screenshotAlt')"
+                  />
+                  <button
+                    v-if="
+                      (tool.name === 'write' || tool.name === 'edit') &&
+                      !tool.isError &&
+                      tool.arguments
+                    "
+                    class="tool-diff"
+                    type="button"
+                    @click="showChange(tool)"
+                  >
+                    <Icon name="clock" :size="13" />
+                    <span>{{ t("viewFile.history") }}</span>
+                  </button>
+                </div>
+              </li>
+            </ol>
+          </template>
         </template>
 
         <div
@@ -666,6 +788,83 @@ onBeforeUnmount(() => {
 
 .tool-time {
   opacity: 0.6;
+}
+
+/* A group: same row as one call, with the count where the duration sits. */
+.tool-group .tool-name {
+  font-variant-numeric: tabular-nums;
+}
+
+.tool-group .tool-state {
+  color: var(--text-muted);
+}
+
+/* The calls inside a group. A hairline between entries and one step of indent is all it
+   takes to read them as a list; alternating shading would be a second signal for the same
+   thing and made the rows look like a table. */
+.tool-group-list {
+  margin: 4px 0 0;
+  padding: 0 0 0 14px;
+  border-left: 2px solid var(--border);
+  list-style: none;
+}
+
+.tool-group-item {
+  border-top: 1px solid var(--border);
+}
+
+.tool-group-item:first-child {
+  border-top: 0;
+}
+
+.tool-group-line {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  padding: 4px 4px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 11.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.tool-group-line:hover {
+  background: var(--bg-hover);
+  color: var(--text);
+}
+
+.tool-group-item.failed > .tool-group-line {
+  color: var(--danger);
+}
+
+.tool-group-item.open > .tool-group-line {
+  color: var(--text-strong);
+}
+
+.tool-group-index {
+  min-width: 1.6em;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  opacity: 0.65;
+}
+
+.tool-group-call {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: inherit;
+  font-family: var(--mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tool-group-item .tool-detail {
+  margin: 0 0 6px 22px;
 }
 
 .error {

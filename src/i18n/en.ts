@@ -298,6 +298,9 @@ export const en: Messages = {
     copied: "Copied",
     copyFailed: "Copy failed",
     screenshotAlt: "Screenshot",
+    groupDone: "{count} done",
+    groupFailed: "{count} failed",
+    groupRunning: "{count} running",
   },
   search: {
     title: "Search sessions and messages",

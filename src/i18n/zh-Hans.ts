@@ -296,6 +296,9 @@ export const zhHans: Messages = {
     copied: "已复制",
     copyFailed: "复制失败",
     screenshotAlt: "屏幕截图",
+    groupDone: "{count} 完成",
+    groupFailed: "{count} 失败",
+    groupRunning: "{count} 进行中",
   },
   search: {
     title: "搜索会话和消息",

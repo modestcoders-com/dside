@@ -6733,3 +6733,105 @@ echte Datenbank angefasst.
 
 Der losen Kopie in `~/Downloads/deepvibe/` habe ich gelöscht — zwei Kopien eines Skripts laufen
 auseinander. Die Sicherungen der Datenbanken bleiben dort, sie sind Geschichte, kein Code.
+
+## 153. Sechzehn Chips in Folge werden eine Zeile (2026-12-01)
+
+Sein Befund: Der Begleiter ruft `bash` sechzehnmal hintereinander auf, und jede Zeile ist ein
+eigener Chip. Zwei Bildschirme „bash fertig" schieben die Arbeit, um die es geht, aus dem Bild —
+der Verlauf wird unlesbar, und zwar genau an der Stelle, an der er erzählen soll, was passiert ist.
+
+**Gebaut:** Aufeinanderfolgende Aufrufe **desselben** Werkzeugs werden eine Zeile
+(`bash ×16 — 11 fertig · 5 fehlgeschlagen`, Summe der Dauer rechts). Aufgeklappt stehen die
+Aufrufe darin untereinander: laufende Nummer, Statusicon, die Befehlszeile (eine Zeile, Rest
+abgeschnitten), Dauer. Fehlgeschlagene Einträge sind rot, und der Kopf zeigt die Zahl auch im
+zugeklappten Zustand — ein Fehler soll nicht erst nach dem Aufklappen sichtbar sein. Ein Klick auf
+eine Zeile öffnet deren Ausgabe, wie beim Einzelchip.
+
+Zwei Entscheidungen, die den Unterschied machen:
+
+- **Nur aufeinanderfolgende** Aufrufe. `bash, read, bash` bleibt drei Zeilen: Der Wechsel sagt,
+  dass das Ergebnis des ersten den nächsten Schritt bestimmt hat. Gruppieren würde diese Auskunft
+  löschen.
+- **Ein Aufruf ist keine Gruppe.** Der gewohnte Chip ist für einen einzelnen Aufruf die bessere
+  Zeile; eine Gruppe mit einem Element wäre nur ein zusätzlicher Klick.
+
+Die Regel steht als reine Funktion in `src/lib/toolGroups.ts` (kein Vue), damit sie prüfbar ist:
+`scripts/check-tool-groups.mjs` läuft in `pnpm build` und deckt Einzelaufruf, zwei gleiche,
+sechzehn gleiche, `bash/read/bash`, Text dazwischen, die Zählung (fertig/fehlgeschlagen/läuft/
+Summe) und die Befehlszeilen-Extraktion ab.
+
+Geprüft im Debug-Build gegen eine Kopie der Datenbank, auf dem Thread mit 9 654 Werkzeugaufrufen:
+**241 Gruppen** in den letzten 80 Nachrichten, größte `bash ×24`, und genau der Fall aus seinem
+Screenshot als `bash ×16 — 11 fertig · 5 fehlgeschlagen`. Aufgeklappt 16 Zeilen à 22 px mit
+1-px-Trennlinie zwischen den Einträgen (erste ohne), Befehlszeile in Monospace mit Ellipse; die
+rot markierten Einträge tragen ihren Index (3) und öffnen beim Klick ihre Ausgabe. Kein
+Modellaufruf, die echte Datenbank unberührt.
+
+Offen und bewusst nicht angefasst: die **Ursache** der sechzehn Aufrufe. Die Gruppierung macht sie
+lesbar, nicht seltener — dazu §154.
+
+## 154. Warum der Begleiter redet statt zu arbeiten — der Vergleich mit dem DeepVibe-Prompt (2026-12-01)
+
+Die Rückmeldung aus dem Betrieb: Der Begleiter berichtet ausführlich, was schiefging, schreibt
+Abschnitte wie „Was jetzt wirklich steht" und „Was fehlt", geht ins tiefe Technische, schweift ab
+und kommt langsamer voran als der Vergleichsfall. Gefragt war, wo im Systemprompt der Unterschied
+liegt.
+
+Verglichen wurden `src/engine/persona.ts` (unsere Persona, ~10 700 Zeichen in einem Block) mit den
+Abschnitten des DeepVibe-Prompts: `context/sections/cli-prefix.ts` (**eine Zeile**),
+`identity.ts` (Persona-Satz + Harness), `context/dynamic-sections.ts` (Communication,
+Context management) und den Werkzeugbeschreibungen. Ergebnis: Es ist **kein** Tonproblem. Es sind
+sieben konkrete Regeln, die dort stehen und hier fehlen — vier davon erzeugen genau das beobachtete
+Verhalten.
+
+**Was dort steht und hier nicht**
+
+1. **Die Schließregel.** Dort: *„Before ending your turn, check your last paragraph. If it is a
+   plan, an analysis, a question, a list of next steps, or a promise about work you have not done,
+   do that work now with tool calls."* Hier: keine solche Regel — und im Gegenteil
+   *„Report faithfully: what worked, what failed, what you skipped, what you did not verify."*
+   Das **verlangt** die Liste dessen, was fehlt. Ein Modell, das aufgefordert wird, Versäumtes zu
+   berichten, berichtet es — statt es nachzuholen. Zusammen mit
+   *„Stop when the asked thing is done … Name what you found and leave the decision to the user"*
+   ist „Was fehlt" nicht ein Fehler des Modells, sondern die Befolgung unserer Anweisung.
+2. **„Act, don't re-derive".** Dort: *„When you have enough information to act, act. Do not
+   re-derive facts already established in the conversation, re-litigate a decision the user has
+   already made, or narrate options you will not pursue."* Hier fehlt der Satz vollständig. Ohne
+   ihn ist erneutes Lesen, erneutes Prüfen und das Erzählen verworfener Wege nicht verboten.
+3. **Autonomie.** Dort: *„The user is not watching in real time … asking 'Want me to…?' or
+   'Shall I…?' will block the work."* Hier steht nur „Ask once, then decide" — deutlich
+   schwächer, und mit einer Rückfrage-Option, die als Einladung gelesen werden kann.
+4. **Ausgabeform.** Dort ein eigener Abschnitt „Communicating with the user": erst das Ergebnis
+   („Lead with the outcome"), lesbar statt knapp, keine erfundenen Kürzel, keine Pfeilketten.
+   Hier gibt es „Give the conclusion first, then the evidence" — **eine** Zeile unter zwanzig
+   anderen Aufzählungspunkten.
+5. **Parallele Aufrufe.** Dort im Harness-Block: *„Independent tool calls can run in parallel in
+   one response."* Hier: nichts. Das ist die halbe Erklärung für sechzehn `bash`-Aufrufe
+   hintereinander; die andere Hälfte ist Punkt 2.
+6. **Aufgeschobenes bleibt aufgeschoben.** Dort: *„Stop only for destructive actions or genuine
+   scope changes the user must decide."* Hier: „Do not silently widen, narrow or reshape it" —
+   aber nichts über ein Merkmal, das der Nutzer ausdrücklich **später** will. Genau das ist die
+   Eingangsbilanz (Brutto/Netto), die niemand bestellt hat.
+7. **Größe und Ordnung.** Dort sind es ~2 500 Zeichen für dieselbe Aufgabe, getrennt nach
+   „wie ich schreibe" und „wie ich einen Zug beende", jede mit einem prüfbaren Satz. Hier stehen
+   10 700 Zeichen in einem Block: Gedächtnisregeln, Vertraulichkeit, Namenswahl, Werkzeugliste und
+   Arbeitsdisziplin gleichrangig nebeneinander. Für ein Modell ist das keine Hierarchie, sondern
+   eine Wand — und die drei Sätze, die das Zugende regeln, gehen darin unter.
+
+**Was hier zusätzlich bremst**
+
+- Der Ehrlichkeitsblock ist der emphatischste Abschnitt der Persona: acht Zeilen, fünf
+  Unterpunkte, „A plan is not a result", „Never write 'done'", „Numbers, paths and excerpts are
+  quoted or they are not mentioned", „correct it in the next sentence". Er entstand aus einem
+  echten Fehler (erfundene Hashes nach einer Kompression) und ist inhaltlich richtig — aber er
+  lenkt die Aufmerksamkeit auf den **Status des Wissens** statt auf die Arbeit. „Was jetzt wirklich
+  steht" ist die Sprache dieses Absatzes.
+- „Verify before you report … hand it to `verify`" plus die 82 Werkzeugbeschreibungen (17 000
+  Zeichen, `bash` allein 1 443) verschieben zusätzlich Gewicht auf Prüfen und Werkzeuge statt auf
+  Fertigwerden.
+
+**Nicht geändert, absichtlich.** Eine Persona-Umstellung ändert den Charakter des Begleiters; das
+wird abgestimmt, nicht stillschweigend eingebaut. Der Vorschlag steht in `TODO.md` mit dem exakten
+Wortlaut: Schließregel ergänzen, „act, don't re-derive" und die Parallelregel übernehmen, die
+Berichtspflicht auf zwei Sätze kürzen, eine kurze Sektion „How to write the answer" einführen und
+den Ehrlichkeitsblock von acht auf vier Zeilen verdichten, ohne eine seiner Regeln zu verlieren.

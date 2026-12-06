@@ -298,6 +298,9 @@ export const de = {
     copied: "Kopiert",
     copyFailed: "Kopieren fehlgeschlagen",
     screenshotAlt: "Bildschirmaufnahme",
+    groupDone: "{count} fertig",
+    groupFailed: "{count} fehlgeschlagen",
+    groupRunning: "{count} läuft",
   },
   search: {
     title: "Sitzungen und Nachrichten durchsuchen",
