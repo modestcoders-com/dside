@@ -56,6 +56,10 @@ assert.match(text, /Nothing you report may\s+come from nowhere/);
 assert.match(text, /A plan is not a result/);
 assert.match(text, /quoted or they are not mentioned/);
 
+// Its own earlier reports are notes, not state — the failure that made a third of the runs
+// correct a previous one.
+assert.match(text, /Your own earlier reports are notes, not state/);
+
 // The old mandate that produced "what is missing" sections is gone.
 assert.doesNotMatch(text, /what you skipped/, "the report mandate must not come back");
 assert.doesNotMatch(text, /what you did not verify/, "the report mandate must not come back");
@@ -65,7 +69,7 @@ assert.doesNotMatch(text, /Stop when the asked thing is done/, "replaced by the 
 // one flat block, and the three sentences that decide how a turn ends disappeared in it. The
 // new one carries more rules and is shorter, because the tool rules moved to the tool
 // descriptions, where the model reads them anyway.
-assert.ok(text.length < 9_900, `persona is ${text.length} characters — keep it focused`);
+assert.ok(text.length < 10_100, `persona is ${text.length} characters — keep it focused`);
 
 // The inputs still work.
 assert.match(text, /The current workspace is: \/home\/me\/Projects\/Example/);

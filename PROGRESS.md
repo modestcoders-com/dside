@@ -6890,3 +6890,27 @@ Messung. Ein Abgleich vorher/nachher braucht zehn Aufgaben — ein Abend, nicht 
 Reihenfolge, die Schließregel, „kein Zwischentext", „keine Fehlerinventur", die Ehrlichkeitsregeln —
 und dass die alte Berichtspflicht („what you skipped") **nicht** zurückkommt. Der Prompt muss kürzer
 bleiben als der Stand davor, sonst schlägt der Bau fehl.
+
+## 156. Meine Gruppierung hat jede User-Nachricht unsichtbar gemacht (2026-12-01)
+
+Sein Befund: *„Meine direkte Anfrage erscheint im Verlauf nicht, nur die Antwort darauf."* Gemeldet
+als Companion-Fehler. Es war meiner — eingebaut in §153, wenige Stunden vorher.
+
+**Ursache:** Die Einträge für die Zeitleiste wurden in einem `computed` vorberechnet, und die
+Schleife füllte nur Nachrichten mit `role === "assistant"`. Für eine User-Nachricht gab es damit
+keine Einträge, die Vorlage iterierte über nichts, und die Blase blieb leer: In der Datenbank stand
+der Text, im DOM stand die Zeile, sichtbar war sie nicht. Gemessen im Debug-Build gegen eine Kopie
+der echten Datenbank: 40 User-Zeilen in den letzten 80 Nachrichten, **alle** ohne Text.
+
+**Behoben:** Die Vorberechnung ist jetzt eine Funktion in `lib/toolGroups.ts`
+(`entriesByMessage`) und deckt jede Nachricht ab. `scripts/check-tool-groups.mjs` prüft, dass eine
+User-Nachricht mit Textteil ihren Eintrag behält, eine leere Nachricht `[]` liefert (nicht
+`undefined`) und eine Assistenten-Nachricht Text + eine Gruppe ergibt.
+
+Gegengeprüft in derselben Instanz nach `location.reload()`: die Frage „Entschuldige jetzt die
+Nachfrage, aber: Wie ist der aktuelle Stand?" steht wieder da, und von den 80 sichtbaren Zeilen ist
+**keine** leer.
+
+Lehre: Ein `computed`, das Daten für eine Vorlage vorbereitet, ist eine Stelle, an der eine
+Bedingung wie `if role === …` genau so viel Schaden anrichtet wie ein Fehler in der Abfrage. Der
+Test dafür prüft jetzt die Vollständigkeit, nicht die Gruppierung.

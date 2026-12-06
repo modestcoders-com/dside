@@ -1,7 +1,7 @@
 // Checks the timeline grouping: which calls collapse into one row, and what the row says.
 // Run with `node --experimental-strip-types`, the way `pnpm build` does.
 import assert from "node:assert/strict";
-import { callLine, groupTools, tallyTools } from "../src/lib/toolGroups.ts";
+import { callLine, entriesByMessage, groupTools, tallyTools } from "../src/lib/toolGroups.ts";
 
 const tool = (id, name, extra = {}) => ({
   kind: "tool",
@@ -76,6 +76,22 @@ const text = (value) => ({ kind: "text", text: value });
   );
   assert.equal(callLine({ id: "4", name: "bash", arguments: "not json" }), "not json");
   assert.equal(callLine({ id: "5", name: "bash" }), "");
+}
+
+// The regression that shipped for an hour: user messages got no entries and rendered as empty
+// bubbles. Their text is a part like any other, so it has to survive grouping.
+{
+  const map = entriesByMessage([
+    { id: "u1", parts: [{ kind: "text", text: "Wie ist der aktuelle Stand?" }] },
+    { id: "u2", parts: [] },
+    { id: "a1", parts: [{ kind: "text", text: "Antwort" }, tool("t1", "bash"), tool("t2", "bash")] },
+  ]);
+  const user = map.get("u1");
+  assert.ok(user && user.length === 1, "a user message keeps its text part");
+  assert.equal(user[0].part.kind, "text");
+  assert.equal(user[0].part.text, "Wie ist der aktuelle Stand?");
+  assert.deepEqual(map.get("u2"), [], "an empty message yields no entries, not undefined");
+  assert.equal(map.get("a1").length, 2, "text plus one group");
 }
 
 console.log("tool groups: ok");

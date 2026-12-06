@@ -58,6 +58,23 @@ export interface GroupTally {
   totalMs: number;
 }
 
+/**
+ * Entries for every message, keyed by message id.
+ *
+ * This exists as a function rather than a `computed` in the component so that the one thing
+ * worth guarding can be guarded: **every message gets entries, including user messages.** A
+ * version that filled only assistant messages was shipped for an hour and left every user
+ * bubble empty — the request was in the database, in the DOM, and invisible. `check-tool-groups`
+ * fails if a message with a text part comes back with no entries.
+ */
+export function entriesByMessage<
+  T extends { id: string; parts?: MessagePart[] },
+>(messages: T[]): Map<string, ToolEntry[]> {
+  const map = new Map<string, ToolEntry[]>();
+  for (const message of messages) map.set(message.id, groupTools(message.parts ?? []));
+  return map;
+}
+
 /** How a group went. `cancelled` counts as failed: the call did not produce a result. */
 export function tallyTools(tools: ToolActivity[]): GroupTally {
   const tally: GroupTally = { done: 0, failed: 0, running: 0, totalMs: 0 };

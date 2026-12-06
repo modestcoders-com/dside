@@ -8,7 +8,7 @@ import { activeSessionId } from "../../stores/sessions";
 import { openFileHistory } from "../../stores/workArea";
 import { resolveWorkspacePath } from "../../composables/useFollow";
 import { resumesBySession, retryTurn } from "../../composables/useEngine";
-import { callLine, groupTools, tallyTools, type ToolEntry } from "../../lib/toolGroups";
+import { callLine, entriesByMessage, tallyTools, type ToolEntry } from "../../lib/toolGroups";
 import type { ChatMessage, ToolActivity } from "../../types";
 
 const props = defineProps<{
@@ -41,17 +41,14 @@ function toggle(id: string): void {
  * Consecutive calls of the same tool become one row (see `lib/toolGroups.ts` for the rule).
  * Memoised per message id: recomputing on every streaming delta would walk every part again,
  * and a streaming answer re-renders many times a second.
+ *
+ * Every message gets entries — user ones too. An earlier version memoised only assistant rows
+ * and left every request as an empty bubble: present, clickable and invisible.
  */
-const entriesByMessage = computed(() => {
-  const map = new Map<string, ToolEntry[]>();
-  for (const message of props.messages) {
-    if (message.role === "assistant") map.set(message.id, groupTools(message.parts ?? []));
-  }
-  return map;
-});
+const entriesCache = computed(() => entriesByMessage(props.messages));
 
 function entriesFor(message: ChatMessage): ToolEntry[] {
-  return entriesByMessage.value.get(message.id) ?? [];
+  return entriesCache.value.get(message.id) ?? [];
 }
 
 /** How a group went, in the words a single chip uses for one call. */

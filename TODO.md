@@ -158,6 +158,13 @@ failures, one answer that opens with what is now true.
 **Open:** the measurement. `docs/companion-checks.md` before and after — ten tasks, same model,
 same permission stage, an evening. One turn is a feeling, not a measurement.
 
+## Fixed: the empty user bubbles (2026-12-01)
+
+From §156: my timeline grouping memoised only assistant messages, so every request rendered as an
+empty bubble — present in the DOM and invisible. `entriesByMessage` covers every message now, and
+`check-tool-groups` fails if a message with a text part comes back without entries. Verified in the
+app against a copy of the real database: 80 rows, none empty, the last question visible.
+
 ## Ready, small, no design needed
 
 - **Drag & drop for images — noted 2026-12-01, not built.** There is no `drop`/`dragover` handler
