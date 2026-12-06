@@ -498,6 +498,46 @@ fn digest_line(name: &str, arguments: &str, output: &str, is_error: bool) -> Str
     format!("- {name} | {subject} | {status} | {first}\n")
 }
 
+/// Hashes the answer names that nothing supports: not in the ledger, and no such commit in the
+/// workspace.
+///
+/// This is the counterpart to the ledger. The ledger tells the model what was proved; this checks
+/// the answer against it, deterministically, at the end of the turn. It does not call a model and
+/// it does not change the answer — it says which numbers the reader should not trust, which is
+/// the honest thing when the alternative is a sentence that sounds measured and is invented.
+async fn unverified_hashes(
+    app: &AppHandle,
+    session_id: &str,
+    workspace: &str,
+    answer: &str,
+) -> Vec<String> {
+    let candidates = evidence::claimed_hashes(answer);
+    if candidates.is_empty() {
+        return Vec::new();
+    }
+    let mut known: Vec<String> = Vec::new();
+    if let Some(db) = app.try_state::<Db>() {
+        if let Ok(facts) = db.session_facts(session_id) {
+            known.extend(
+                facts
+                    .iter()
+                    .filter(|row| row.kind == evidence::Kind::Commit)
+                    .map(|row| row.key.to_ascii_lowercase()),
+            );
+        }
+    }
+    let mut unverified = Vec::new();
+    for hash in evidence::unverified_claims(&candidates, &known) {
+        // In the repository, the object itself decides. No repository or no git means "cannot
+        // tell", and that is reported rather than silently accepted.
+        match crate::git_panel::object_exists(workspace, &hash).await {
+            Some(true) => {}
+            Some(false) | None => unverified.push(hash),
+        }
+    }
+    unverified
+}
+
 pub async fn compact_session(
     app: &AppHandle,
     session_id: &str,
@@ -3088,6 +3128,20 @@ async fn run_turn(
         if !has_tool_calls {
             if successful_tools > 0 {
                 award_trust(app, "turn", 1, 10, Some("finished a turn that did something"));
+            }
+            // The answer is finished; before it is handed over, hold its hashes against what was
+            // actually seen. A note, not a correction: the model's words stand, and the reader
+            // learns which of them are not backed by anything.
+            let unverified = unverified_hashes(app, session_id, &config.workspace, &said).await;
+            if !unverified.is_empty() {
+                crate::log_line!(
+                    "engine: {session_id} names {} unverified hash(es)",
+                    unverified.len()
+                );
+                seq += 1;
+                let mut note = EngineEvent::new(session_id, seq, "notice");
+                note.text = Some(unverified.join(", "));
+                emit(app, note);
             }
             seq += 1;
             let mut event = EngineEvent::new(session_id, seq, "turn_end");

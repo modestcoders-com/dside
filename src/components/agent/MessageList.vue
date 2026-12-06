@@ -420,6 +420,14 @@ onBeforeUnmount(() => {
           <span class="dot"></span><span class="dot"></span><span class="dot"></span>
         </div>
 
+        <!-- The app's own note, not the model's words: something in the answer is not backed by
+             anything this turn saw. Muted, not red — it is information about a claim, not a
+             failure of the turn. -->
+        <p v-if="message.notice" class="notice">
+          <Icon name="unproven" :size="12" />
+          <span>{{ message.notice }}</span>
+        </p>
+
         <div v-if="message.error" class="error">
           <span class="error-text">{{ message.error }}</span>
           <button class="retry" type="button" @click="retryMessage(message.id)">
@@ -785,6 +793,26 @@ onBeforeUnmount(() => {
 
 .tool-time {
   opacity: 0.6;
+}
+
+/* A claim the app could not back. Muted and small: it belongs to the answer, not to the turn's
+   outcome, and it must not look like something the reader has to fix. */
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 6px 9px;
+  border-left: 2px solid var(--warning, var(--accent));
+  background: var(--bg-panel);
+  color: var(--text-muted);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.notice .icon {
+  flex: none;
+  margin-top: 2px;
 }
 
 /* A group: same row as one call, with the count where the duration sits. */

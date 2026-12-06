@@ -19,6 +19,7 @@ import {
   clearConversation,
   dropMessage,
   endAssistantMessage,
+  noticeAssistantMessage,
   ensureAssistantMessage,
   failAssistantMessage,
   MAX_ROUNDS_PER_TURN,
@@ -290,6 +291,12 @@ function handleEvent(event: EngineEvent): void {
         // ring should not read "nothing has run yet" after every start.
         saveUiState("lastUsage", lastUsage.value);
       }
+      break;
+
+    case "notice":
+      // The app's own line about the answer — today, hashes that nothing in this turn backs.
+      // It arrives before `turn_end`, so the bubble is still the current one.
+      if (event.text) noticeAssistantMessage(t("engine.unverifiedClaims", { items: event.text }));
       break;
 
     case "turn_end":

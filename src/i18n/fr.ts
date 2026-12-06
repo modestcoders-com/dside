@@ -327,6 +327,7 @@ export const fr: Messages = {
     failed: "Échec",
     done: "Terminé",
     cancelled: "annulé",
+    unverifiedClaims: "Sans preuve dans ce tour : {items} — absent des éléments vérifiés et introuvable dans le dépôt. À vérifier avant de s’y fier.",
     maxTurns:
       "Le tour a épuisé ses {rounds} tours. Ce qui a été fait reste. Écrivez « continuer » pour poursuivre — cela ouvre un nouveau tour avec le budget complet.",
     retry: "Réessayer",

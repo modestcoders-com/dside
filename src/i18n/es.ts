@@ -328,6 +328,7 @@ export const es: Messages = {
     failed: "fallido",
     done: "completado",
     cancelled: "cancelado",
+    unverifiedClaims: "Sin respaldo en este turno: {items} — no aparece como evidencia ni existe en el repositorio. Verifícalo antes de usarlo.",
     maxTurns:
       "El turno agotó sus {rounds} rondas. Lo hecho hasta aquí se conserva. Escribe «continuar» para seguir: eso inicia un turno nuevo con el presupuesto completo.",
     retry: "Reintentar",

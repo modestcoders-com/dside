@@ -84,6 +84,9 @@ const shapes: Record<string, string[]> = {
     "M18.4 5.6L5.6 18.4",
   ],
   shield: ["M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"],
+  /* A claim that was not checked: a bracket with a question mark, not a warning triangle —
+     nothing is broken, something is simply unproven. */
+  unproven: ["M4 5h16v14H4z", "M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1.9-1.1 1.8", "M12 17h.01"],
   expand: ["M9 4H4v5", "M15 20h5v-5", "M4 4l6 6", "M20 20l-6-6"],
   "sidebar-toggle": ["M4 5h16v14H4z", "M9 5v14", "M13 10l3 2-3 2"],
   /* A robot for "watch what the companion does": a round head, an antenna, two dot eyes and a

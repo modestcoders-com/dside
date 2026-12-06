@@ -66,6 +66,11 @@ export interface ChatMessage {
   reasoning?: string;
   streaming?: boolean;
   error?: string;
+  /**
+   * A line the app adds after the answer, not the model: what in the answer nothing in this
+   * turn supports (today: hashes). Kept apart from `error` so it does not look like a failure.
+   */
+  notice?: string;
   tools?: ToolActivity[];
   /** The timeline. Empty for user messages. */
   parts?: MessagePart[];

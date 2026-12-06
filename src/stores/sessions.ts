@@ -173,6 +173,12 @@ export function endAssistantMessage(stopReason?: string, rounds?: number): void 
   currentAssistantId = null;
 }
 
+/** A line under the answer that the app vouches for, not the model. */
+export function noticeAssistantMessage(text: string): void {
+  const message = currentAssistant();
+  if (message) message.notice = text;
+}
+
 export function failAssistantMessage(error: string): void {
   const message = currentAssistant();
   if (!message) return;

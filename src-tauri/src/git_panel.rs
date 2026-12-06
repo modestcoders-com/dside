@@ -85,6 +85,24 @@ async fn run_git(workspace: &str, args: &[&str]) -> Result<Vec<u8>, String> {
     Ok(output.stdout)
 }
 
+/// Whether a commit object with that hash exists in this repository.
+///
+/// Used by the claim check at the end of a turn: an answer that names a hash the engine never saw
+/// in tool output is only believable if the object is really there. `None` means "could not
+/// tell" — no git, no repository, a timeout — and the caller must not treat that as a "no".
+pub(crate) async fn object_exists(workspace: &str, hash: &str) -> Option<bool> {
+    if hash.is_empty() || !hash.chars().all(|character| character.is_ascii_hexdigit()) {
+        return Some(false);
+    }
+    let output = run_git_output(workspace, &["cat-file", "-t", hash]).await.ok()?;
+    if output.status.success() {
+        let kind = String::from_utf8_lossy(&output.stdout).trim().to_string();
+        Some(kind == "commit")
+    } else {
+        Some(false)
+    }
+}
+
 async fn git_text(workspace: &str, args: &[&str]) -> Option<String> {
     run_git(workspace, args)
         .await

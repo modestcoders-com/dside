@@ -328,6 +328,7 @@ export const de = {
     failed: "fehlgeschlagen",
     done: "fertig",
     cancelled: "abgebrochen",
+    unverifiedClaims: "Nicht belegt in diesem Zug: {items} — im Verlauf nicht als Nachweis aufgetaucht und im Repository nicht vorhanden. Bitte prüfen, bevor Du Dich darauf verlässt.",
     maxTurns:
       "Der Zug hat alle {rounds} Runden verbraucht, die ihm zustehen. Was bis hier entstanden ist, bleibt erhalten. Schreib „weiter“, wenn es fortgesetzt werden soll — dann beginnt ein neuer Zug mit vollem Budget.",
     retry: "Erneut versuchen",

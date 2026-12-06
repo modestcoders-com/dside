@@ -289,6 +289,52 @@ pub fn block(rows: &[Row]) -> Option<String> {
     Some(text)
 }
 
+/// Hash-shaped tokens in an answer: 7–40 hex characters, and it must mix digits with letters.
+///
+/// The digit requirement is what keeps German prose out: `defaced` is seven characters and every
+/// one of them is a hex digit, so a rule that only looked at the alphabet would report an English
+/// word as an unverified commit. A real short hash nearly always carries a digit.
+pub fn claimed_hashes(text: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    for token in text.split(|character: char| !character.is_ascii_alphanumeric()) {
+        if !(7..=40).contains(&token.len()) {
+            continue;
+        }
+        let hex = token.chars().all(|character| character.is_ascii_hexdigit());
+        if !hex {
+            continue;
+        }
+        let has_digit = token.chars().any(|character| character.is_ascii_digit());
+        let has_letter = token.chars().any(|character| character.is_ascii_alphabetic());
+        if !(has_digit && has_letter) {
+            continue;
+        }
+        let lowered = token.to_ascii_lowercase();
+        if !found.contains(&lowered) {
+            found.push(lowered);
+        }
+    }
+    found
+}
+
+/// The most hashes worth checking in one answer. Beyond that the answer is not a report, it is a
+/// list, and eight is already more than a reader can follow.
+pub const CLAIM_LIMIT: usize = 8;
+
+/// The hashes an answer states that nothing in this turn supports.
+///
+/// `known` holds the ledger's commit facts and any hash git confirmed — lowercased. A hash that is
+/// in neither is reported, not removed: the point is that the reader learns which number to doubt,
+/// and the model learns the same in its next prompt.
+pub fn unverified_claims(candidates: &[String], known: &[String]) -> Vec<String> {
+    candidates
+        .iter()
+        .filter(|candidate| !known.iter().any(|entry| entry == *candidate))
+        .take(CLAIM_LIMIT)
+        .cloned()
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -378,6 +424,38 @@ mod tests {
         assert!(block.contains("commits that exist"));
         assert!(block.contains("`576989d` — feat(user): admin"));
         assert!(block.contains("checks that ran"));
+    }
+
+    #[test]
+    fn a_hash_in_the_answer_is_found_and_a_word_is_not() {
+        let text = "Committet als 576989d, davor 8af1930. Die Datei ist defaced worden, \
+                    und 1796552568 ist ein Zeitstempel.";
+        let found = claimed_hashes(text);
+        assert_eq!(found, vec!["576989d", "8af1930"], "word, digits-only and timestamps stay out");
+    }
+
+    #[test]
+    fn the_same_hash_twice_is_reported_once() {
+        assert_eq!(claimed_hashes("576989d … 576989D").len(), 1, "case does not matter");
+    }
+
+    #[test]
+    fn a_hash_from_the_ledger_is_verified() {
+        let known = vec!["576989d".to_string()];
+        assert!(unverified_claims(&["576989d".to_string()], &known).is_empty());
+    }
+
+    #[test]
+    fn a_hash_nobody_can_point_at_is_reported() {
+        let known = vec!["576989d".to_string()];
+        let unknown = unverified_claims(&["ea3b8be".to_string()], &known);
+        assert_eq!(unknown, vec!["ea3b8be"]);
+    }
+
+    #[test]
+    fn the_report_stays_short() {
+        let candidates: Vec<String> = (0..20).map(|index| format!("abc12{index:02}")).collect();
+        assert_eq!(unverified_claims(&candidates, &[]).len(), CLAIM_LIMIT);
     }
 
     #[test]

@@ -796,11 +796,7 @@ impl Db {
             params![session_id, last_user],
         )
         .map_err(|error| error.to_string())?;
-        conn.execute(
-            "DELETE FROM session_facts WHERE session_id = ?1 AND message_id > ?2",
-            params![session_id, last_user],
-        )
-        .map_err(|error| error.to_string())?;
+        Self::forget_facts_with(&conn, session_id, last_user).map_err(|error| error.to_string())?;
         conn.execute(
             "DELETE FROM messages WHERE session_id = ?1 AND id > ?2",
             params![session_id, last_user],
@@ -1291,14 +1287,22 @@ impl Db {
     }
 
     /// A retried turn must not keep the evidence it produced before it failed.
-    pub fn forget_facts_after(&self, session_id: &str, message_id: i64) -> Result<(), String> {
-        let conn = self.lock()?;
+    ///
+    /// Takes the connection rather than locking its own: `rollback_failed_turn` already holds the
+    /// mutex, and the mutex is not reentrant. The first version of this called a locking method
+    /// from inside that one and deadlocked — the unit test hung for 60 s, which is what a test is
+    /// for.
+    fn forget_facts_with(conn: &rusqlite::Connection, session_id: &str, message_id: i64) -> rusqlite::Result<()> {
         conn.execute(
             "DELETE FROM session_facts WHERE session_id = ?1 AND message_id > ?2",
             params![session_id, message_id],
-        )
-        .map_err(|error| error.to_string())?;
+        )?;
         Ok(())
+    }
+
+    pub fn forget_facts_after(&self, session_id: &str, message_id: i64) -> Result<(), String> {
+        let conn = self.lock()?;
+        Self::forget_facts_with(&conn, session_id, message_id).map_err(|error| error.to_string())
     }
 
     pub fn session_usage(&self, session_id: &str) -> Result<Option<(i64, i64)>, String> {

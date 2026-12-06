@@ -325,6 +325,7 @@ export const zhHans: Messages = {
     failed: "失败",
     done: "完成",
     cancelled: "已取消",
+    unverifiedClaims: "本轮无凭据：{items} —— 既不在已核实的记录中，也不在仓库里。使用前请先核实。",
     maxTurns:
       "本轮已用尽全部 {rounds} 轮预算。此前完成的内容会保留。如需继续,请输入「继续」——那会以完整预算开启新的一轮。",
     retry: "重试",

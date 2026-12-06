@@ -327,6 +327,7 @@ export const en: Messages = {
     failed: "failed",
     done: "done",
     cancelled: "cancelled",
+    unverifiedClaims: "Not backed by anything in this turn: {items} — not in the evidence and not in the repository. Check before relying on it.",
     maxTurns:
       "The turn used all {rounds} rounds it had. What was done so far is kept. Write “continue” if it should go on — that starts a new turn with the full budget.",
     retry: "Retry",

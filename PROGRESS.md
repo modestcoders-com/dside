@@ -6985,3 +6985,43 @@ die Anfrage, die gleich geht.
 
 Live geprüft mit einer Sitzung, die eine Zusammenfassung von Anfang an hat: das Modell bekam sie
 über den einen Prompt und zitierte sie richtig. 159 Tests, Build grün.
+
+## 159. Der Prüfer am Zugende — und ein Deadlock, den er selbst aufgedeckt hat (2026-12-01)
+
+Zwei Dinge, die er beim Bauen sah: die Warnung `method forget_facts_after is never used`, und
+die Chunk-Größe (bekannt). Die Warnung war kein toter Code, sondern ein Hinweis, dass ich die
+Funktion beim Umbau umgangen hatte — sie wird jetzt von `rollback_failed_turn` benutzt, und dabei
+fiel ein echter Fehler auf.
+
+**Der Deadlock.** `rollback_failed_turn` hält den Mutex der Datenbank. Meine erste Fassung rief
+daraus `forget_facts_after` auf, das den Mutex erneut will — und der ist nicht reentrant. Zwei
+Tests hingen über 60 Sekunden, bevor ich es sah; der Test hat es gemeldet, nicht ich. Behoben mit
+einer privaten Funktion, die die Verbindung nimmt statt sie zu sperren. Lehre, die ich mir notiere:
+eine Funktion, die `self.lock()` beginnt, darf aus einer anderen, die schon sperrt, nicht aufgerufen
+werden — und ein Test, der hängt, ist genauso ein Befund wie einer, der scheitert.
+
+**Der Prüfer.** Das Register (§157) sagt dem Modell, was belegt ist. Das reicht nicht: es kann
+trotzdem einen Hash nennen, den nie ein Werkzeug gezeigt hat. Also prüft die Engine am Zugende die
+fertige Antwort:
+
+- `claimed_hashes` findet hash-förmige Wörter (7–40 Hex-Zeichen, **mindestens eine Ziffer und einen
+  Buchstaben**). Die Ziffernbedingung hält deutsches und englisches Prosa-Fleisch heraus — `defaced`
+  ist sieben Hex-Zeichen lang und wäre sonst ein „unbelegter Commit".
+- Ein Hash gilt als belegt, wenn er im Register steht **oder** `git cat-file -t` ihn im
+  Arbeitsordner als Commit bestätigt. Alles andere wird gemeldet — nicht entfernt, nicht
+  umgeschrieben.
+- Kein Modellaufruf, keine Strafe: unter der Antwort steht eine Zeile in sechs Sprachen,
+  *„Nicht belegt in diesem Zug: 3f9a2c1 …"*. Die Worte des Modells bleiben stehen; der Leser
+  erfährt, welche Zahl er nicht glauben soll.
+- Höchstens acht Hashes pro Antwort, damit aus einem Hinweis kein Rauschen wird.
+
+**Live geprüft** (Kleinstrepo, ein Commit `b94f238`):
+
+1. Frage nach einem erfundenen Hash `3f9a2c1`: Das Modell prüfte selbst mit git, fand nichts — und
+   die Zeile erschien: *„Nicht belegt in diesem Zug: 3f9a2c1 — im Verlauf nicht als Nachweis
+   aufgetaucht und im Repository nicht vorhanden."*
+2. Frage nach dem echten Hash `b94f238`: Antwort richtig, **keine** Zeile. Der Prüfer schlägt nur
+   an, wenn etwas fehlt.
+
+164 Tests grün (fünf neue für `claimed_hashes` und `unverified_claims`), Build grün, keine
+Dead-Code-Warnung mehr. `0.7.1` im Arbeitsstand.
